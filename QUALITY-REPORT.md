@@ -16,7 +16,12 @@
   rotite de logrotate. Cererile `/cont/` rămân nejurnalizate.
 - `nginx -t` a trecut înaintea fiecărui reload; redirecționările www și HTTP rămân 301.
 
-**CSS și componente — verificat, nepublicat.**
+**CSS și componente — publicat la 23:18 UTC** în release-ul
+`2026-11-28T23-18-30-692Z-be718cfc`; `previous` păstrează
+`2026-11-28T22-36-31-604Z-2a3a58ab`. Fișierul CSS anterior rămâne în
+`shared-assets/` pentru filele deja deschise. După publicare, `scripts/qa.mjs`
+pe https://danenachesoft.space: 176 de combinații, 0 probleme; CI-ul GitHub a
+trecut pe commitul publicat.
 
 - Șterse 4 componente neimportate nicăieri (`CodeBackdrop`, `OpsWindow`,
   `StudioVisual`, `SystemDiagram`, 340 de linii). Fără CSS-ul modificat,
