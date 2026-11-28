@@ -2,7 +2,13 @@
 
 ## Sesiuni păstrate ca hash; spațiul pe disc monitorizat — 28 noiembrie 2026
 
-**Sesiuni — verificat, nepublicat.**
+**Sesiuni — publicat la 23:48 UTC** în release-ul
+`2026-11-28T23-48-12-772Z-92d48cb1`; `previous` păstrează
+`2026-11-28T23-18-30-692Z-be718cfc`. După pornire, tabelul `sessions` din baza
+activă are 0 rânduri: sesiunile vechi, cu tokenul în clar, au fost șterse.
+`/cont` și `/admin` redirecționează la autentificare, un cookie inventat de
+64 de caractere hex nu este acceptat, iar paginile de autentificare RO/EN răspund 200.
+CI-ul GitHub a trecut pe commitul publicat.
 
 - Tabelul `sessions` păstrează SHA-256 al tokenului din cookie, nu tokenul;
   `get`, `create` și `destroy` calculează hash-ul intern, deci restul codului nu
