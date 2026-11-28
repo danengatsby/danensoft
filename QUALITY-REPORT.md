@@ -2,9 +2,13 @@
 
 ## Dependențe fără vulnerabilități cunoscute — 28 noiembrie 2026
 
-**Stare: pregătit în `.build/dist`, nepublicat.** Până la `npm run deploy`, API-ul
-rulează cu nodemailer 9.1.1 din release-ul `2026-11-26T20-28-01-060Z-1945813d`.
-`danen-monitor` rulează din arborele de lucru, deci alertele lui folosesc deja 10.6.1.
+Publicat la 22:36 UTC în release-ul `2026-11-28T22-36-31-604Z-2a3a58ab`;
+`previous` păstrează `2026-11-26T20-28-01-060Z-1945813d` pentru `npm run rollback`.
+După publicare: `/api/health` raportează noul release, runtime-ul API conține
+nodemailer 10.6.1, serviciul a pornit fără reporniri suplimentare, paginile
+RO/EN, contactul și autentificarea răspund 200, o adresă inexistentă 404, iar
+`/admin` redirecționează vizitatorii neautentificați. CI-ul GitHub a trecut
+integral pe commitul publicat.
 
 - nodemailer 9.1.1 → 10.6.1 închide 12 avertismente de securitate (2 high), în
   principal în parserul de adrese și în clientul SMTP. Singura schimbare
