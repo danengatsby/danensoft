@@ -1,9 +1,8 @@
-import { createHash, randomBytes } from 'node:crypto'
-import { db, accountMailQueue, users, sessions } from './db.mjs'
+import { randomBytes } from 'node:crypto'
+import { db, accountMailQueue, users, sessions, tokenDigest as digest } from './db.mjs'
 import { hashPassword } from './auth.mjs'
 
 db.exec('CREATE TABLE IF NOT EXISTS account_tokens (hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, purpose TEXT NOT NULL CHECK(purpose IN (\'verify\', \'reset\')), expires_at TEXT NOT NULL, UNIQUE(user_id, purpose))')
-const digest = token => createHash('sha256').update(token).digest('hex')
 export const validPassword = password => typeof password === 'string' && password.length >= 10 && password.length <= 128
 export function findToken(token, purpose, now = new Date()) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token ?? '')) return undefined

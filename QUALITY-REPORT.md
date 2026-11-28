@@ -1,5 +1,33 @@
 # Raport de verificare
 
+## Sesiuni păstrate ca hash; spațiul pe disc monitorizat — 28 noiembrie 2026
+
+**Sesiuni — verificat, nepublicat.**
+
+- Tabelul `sessions` păstrează SHA-256 al tokenului din cookie, nu tokenul;
+  `get`, `create` și `destroy` calculează hash-ul intern, deci restul codului nu
+  se schimbă. Linkurile de confirmare și resetare foloseau deja același hash, acum
+  calculat într-o singură funcție (`tokenDigest`).
+- Schema rămâne aceeași, ca o versiune precedentă să pornească după rollback. La
+  pornire se șterg rândurile care nu sunt un hash hex de 64 de caractere; prima
+  pornire deconectează o singură dată toți utilizatorii, inclusiv administratorul.
+- Tokenurile din backupurile locale anterioare nu mai sunt valide după publicare:
+  sesiunile corespunzătoare sunt șterse din baza activă.
+- Teste noi: hash-ul stocat nu poate fi folosit drept cookie; deconectarea șterge
+  rândul; la pornire, un token în clar și un șir de 64 de caractere care nu e hex
+  sunt eliminate, iar sesiunea ca hash rămâne validă. Testul end-to-end confirmă
+  pe serverul pornit că baza conține hash-ul, nu tokenul. Cu stocarea în clar
+  reintrodusă temporar, 6 teste pică, inclusiv cele noi.
+
+**Monitor — activ.** Verificarea `disk` raportează sistemul de fișiere cu cel
+mai puțin spațiu dintre /, /var/lib/danen, /var/backups/danen și /var/log și
+alertează sub 10% sau 2 GB liberi. La verificare: 45,1 GB liberi (59%). Funcția
+este în `scripts/lib/disk.mjs`, cu 6 teste pentru praguri, calea cea mai plină,
+căi inexistente și citirea sistemului real. Monitorul nu a fost rulat manual,
+pentru că ar fi putut trimite e-mailuri; a fost urmărită rularea programată.
+
+Sintaxa, ESLint, TypeScript, `npm audit` și cele 288 de teste din 17 fișiere au trecut.
+
 ## nginx: HTTP/2, cache și jurnal propriu; CSS fără reguli moarte — 28 noiembrie 2026
 
 **nginx — activ din 22:39 UTC.** Configurația anterioară este păstrată în

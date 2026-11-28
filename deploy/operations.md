@@ -26,6 +26,7 @@ La eșec se revine la frontendul și API-ul anterioare. Pot exista câteva secun
     npm run rollback -- ID
 
 Migrările din această versiune sunt aditive și compatibile cu versiunea precedentă.
+Excepție deliberată, fără schimbare de schemă: sesiunile se păstrează ca SHA-256 al tokenului. La prima pornire a acestei versiuni, sesiunile vechi, cu tokenul în clar, se șterg, iar toți utilizatorii, inclusiv administratorul, se autentifică din nou. Un rollback la o versiune anterioară deconectează din nou toți utilizatorii o dată, la fel și revenirea ulterioară.
 Rollbackul codului păstrează datele curente; nu restaurează automat o bază veche și nu șterge cererile primite după publicare.
 Migrările distructive necesită separat o procedură de migrare și restaurare testată.
 Nu schimbați un release după publicare și nu ștergeți shared-assets folosite de pagini deja deschise.
@@ -92,7 +93,8 @@ Migrarea datelor de pe vechiul server rămâne dependentă de acces și de exist
 
 ## Monitorizare
 
-danen-monitor.timer verifică la fiecare 5 minute HTTPS/API, expirarea certificatului, vechimea backupurilor și cozile de e-mail.
+danen-monitor.timer verifică la fiecare 5 minute HTTPS/API, expirarea certificatului, vechimea backupurilor, cozile de e-mail și spațiul liber pe disc pentru /, /var/lib/danen, /var/backups/danen și /var/log (alertă sub 10% sau sub 2 GB).
+Monitorul rulează din /var/www/danensoft, nu dintr-un release: o modificare a scripts/monitor.mjs este activă de la următoarea rulare, fără deploy.
 Alertele și revenirea sunt trimise la MAIL_TO; un incident neschimbat este repetat cel mult o dată pe zi.
 Raport: /var/lib/danen-monitor/status.json, vizibil administratorului și la /admin/health.
 Pentru backupul extern, monitorul cere o copie verificată mai nouă de 36 de ore și timerul corespunzător activ (danen-backup-drive.timer pentru Google Drive).

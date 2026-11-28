@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
+import { createHash } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { createMailQueue } from './mail-queue.mjs'
@@ -73,6 +74,18 @@ db.exec(`
     expires_at TEXT NOT NULL
   )
 `)
+
+/**
+ * Tokenurile de sesiune și de cont se păstrează doar ca SHA-256: o copie a bazei
+ * (backup, export) nu conține sesiuni sau linkuri utilizabile.
+ */
+export const tokenDigest = (token) => createHash('sha256').update(String(token)).digest('hex')
+
+// Coloana `token` păstrează numele, ca o versiune precedentă să pornească după
+// rollback. Rândurile care nu sunt un hash (tokenuri în clar din versiunile vechi
+// sau create după un rollback) nu mai pot fi validate și se șterg la pornire;
+// utilizatorii lor se autentifică din nou o singură dată.
+db.exec("DELETE FROM sessions WHERE length(token) <> 64 OR token GLOB '*[^0-9a-f]*'")
 
 db.exec('CREATE INDEX IF NOT EXISTS idx_messages_created ON messages (created_at DESC)')
 db.exec('CREATE INDEX IF NOT EXISTS idx_messages_user ON messages (user_id)')
@@ -167,7 +180,7 @@ export const sessions = {
   create(token, { kind, userId = null, hours = 12 }) {
     const now = new Date()
     q.insertSession.run(
-      token,
+      tokenDigest(token),
       kind,
       userId,
       now.toISOString(),
@@ -176,9 +189,9 @@ export const sessions = {
   },
   // Comparăm același format ISO UTC cu milisecunde ca la creare;
   // datetime('now') folosește spațiu în loc de T și ar prelungi sesiunile expirate.
-  get: (token) => (token ? q.session.get(token, new Date().toISOString()) : undefined),
+  get: (token) => (token ? q.session.get(tokenDigest(token), new Date().toISOString()) : undefined),
   // Deconectarea rămâne validă și când cookie-ul lipsește sau a fost deja șters.
-  destroy: (token) => (token ? q.deleteSession.run(token) : undefined),
+  destroy: (token) => (token ? q.deleteSession.run(tokenDigest(token)) : undefined),
   /** Toate sesiunile unui cont — folosită la schimbarea parolei. */
   destroyForUser: (userId) => q.deleteUserSessions.run(userId),
   prune: () => q.pruneSessions.run(new Date().toISOString()),

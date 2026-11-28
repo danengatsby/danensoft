@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { request } from 'node:http'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -164,12 +165,17 @@ for (const path of ['/cont/iesire', '/admin/logout']) {
 
   it('invalidează sesiunea la ' + path + ' și acceptă repetarea deconectării', async () => {
     const cookie = await register(`${path.includes('admin') ? 'admin' : 'user'}-logout@example.invalid`)
+    const token = cookie.split('=')[1]
+    const stored = createHash('sha256').update(token).digest('hex')
     expect((await api('/cont', { headers: { Cookie: cookie } })).status).toBe(200)
+    // Baza păstrează doar hash-ul tokenului din cookie.
+    expect(db.prepare('SELECT token FROM sessions WHERE token = ?').get(token)).toBeUndefined()
+    expect(db.prepare('SELECT token FROM sessions WHERE token = ?').get(stored)).toBeDefined()
     for (let attempt = 0; attempt < 2; attempt++) {
       expect((await api(path, { method: 'POST', headers: { Cookie: cookie } })).status).toBe(302)
     }
     expect((await api('/cont', { headers: { Cookie: cookie } })).status).toBe(302)
-    expect(db.prepare('SELECT token FROM sessions WHERE token = ?').get(cookie.split('=')[1])).toBeUndefined()
+    expect(db.prepare('SELECT token FROM sessions WHERE token = ?').get(stored)).toBeUndefined()
   })
 }
 

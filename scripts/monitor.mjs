@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { X509Certificate } from 'node:crypto'
 import { sendMail } from '../server/mail.mjs'
+import { diskSpace } from './lib/disk.mjs'
 
 const checks = {}
 const directory = process.env.DANEN_MONITOR_DIR ?? '/var/lib/danen-monitor'
@@ -58,6 +59,8 @@ await check('mail_queues', async () => {
     return 'No failed or delayed mail'
   } finally { db.close() }
 })
+// Baza, copiile locale și jurnalele; alertă sub 10% sau sub 2 GB liberi.
+await check('disk', () => diskSpace(['/', '/var/lib/danen', '/var/backups/danen', '/var/log']))
 const report = { checkedAt:new Date(now).toISOString(), ok:Object.values(checks).every(item => item.ok), checks }
 let previous = {}
 try { previous = JSON.parse(await readFile(join(directory, 'status.json'),'utf8')) } catch { /* First run. */ }

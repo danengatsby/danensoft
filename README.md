@@ -417,6 +417,8 @@ deja cont, actualizează parola și rolul și invalidează sesiunile anterioare.
 - validare și pe server, independent de cea din browser
 - cookie de sesiune `HttpOnly`, `SameSite=Strict`, `Secure`; expiră la 12 ore
   pentru administratori și la 30 de zile pentru conturile de client
+- baza păstrează doar SHA-256 al tokenului de sesiune, ca și pentru linkurile de
+  confirmare și resetare: o copie a bazei sau un backup nu conține sesiuni utilizabile
 - pe cererile care schimbă starea: antetul `Origin`, iar în lipsa lui
   `Sec-Fetch-Site`
 - corpul cererii este limitat la 64 KB (peste, răspunde `413`)
