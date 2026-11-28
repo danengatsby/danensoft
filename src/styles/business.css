@@ -133,7 +133,6 @@ h1 em, h2 em, h3 em { font-family: inherit; font-style: normal; font-weight: inh
 .published-project__category { font-size: .58rem; }
 .published-project__subtitle { font-size: .82rem; }
 .published-project__description { font-size: .78rem; margin-block: .7rem 1rem; }
-.published-project__domain { font-size: .75rem; }
 .published-grid--overview { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .published-grid--overview .published-project__preview { aspect-ratio: 1.6; }
 .published-grid--overview .published-project__body { padding: 1rem; }
@@ -141,7 +140,6 @@ h1 em, h2 em, h3 em { font-family: inherit; font-style: normal; font-weight: inh
 .published-grid--overview .published-project__subtitle { font-size: .73rem; }
 .published-grid--overview .published-project__description { display: none; }
 .published-grid--overview .published-project__footer { margin-top: 1rem; padding-top: .7rem; }
-.published-grid--overview .published-project__domain { font-size: .62rem; }
 .published-grid--overview .published-project__action { font-size: .72rem; gap: .4rem; }
 .published-grid--overview .published-project__action svg { width: 1.5rem; height: 1.5rem; }
 .published-grid--overview .published-project__badge { top: .6rem; left: .6rem; font-size: .52rem; padding: .3rem .5rem; }
@@ -330,7 +328,6 @@ h1 em, h2 em, h3 em { font-family: inherit; font-style: normal; font-weight: inh
   .published-grid--overview .published-project__preview { aspect-ratio: 2; }
   .published-grid--overview .published-project__body { padding: 1.15rem; }
   .published-grid--overview .published-project__footer { margin-top: .8rem; }
-  .published-grid--overview .published-project__domain { font-size: .75rem; }
   .published-grid--overview .published-project__action { font-size: .7rem; gap: .4rem; }
   .delivery-steps, .principle-grid, .business-faq { grid-template-columns: 1fr; }
   .delivery-steps li { padding: 1.1rem; }

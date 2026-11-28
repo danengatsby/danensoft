@@ -1,5 +1,44 @@
 # Raport de verificare
 
+## nginx: HTTP/2, cache și jurnal propriu; CSS fără reguli moarte — 28 noiembrie 2026
+
+**nginx — activ din 22:39 UTC.** Configurația anterioară este păstrată în
+`/var/backups/danen-deploy/nginx-danensoft-20261128T2240.conf`;
+`deploy/nginx-https.conf.example` este identic cu configurația activă.
+
+- HTTP/2 activ pentru danensoft. Celelalte site-uri de pe server îl aveau deja
+  în propriile configurații și nu au fost modificate; toate răspund normal.
+- `/assets/` trimite un singur `Cache-Control: public, max-age=31536000, immutable`,
+  în loc de două antete. `/projects/*.jpg` primește cache de 7 zile; o imagine
+  lipsă dă 404. Antetele de securitate și CSP sunt prezente pe toate tipurile de
+  răspuns verificate (pagină, resursă, imagine, 404 RO/EN, API, cont).
+- Jurnale proprii: `/var/log/nginx/danensoft.access.log` și `danensoft.error.log`,
+  rotite de logrotate. Cererile `/cont/` rămân nejurnalizate.
+- `nginx -t` a trecut înaintea fiecărui reload; redirecționările www și HTTP rămân 301.
+
+**CSS și componente — verificat, nepublicat.**
+
+- Șterse 4 componente neimportate nicăieri (`CodeBackdrop`, `OpsWindow`,
+  `StudioVisual`, `SystemDiagram`, 340 de linii). Fără CSS-ul modificat,
+  bundle-ul JS rămâne identic la hash cu cel publicat.
+- Au fost eliminați 364 de selectori ale căror clase nu apar nicăieri în sursă
+  (TSX/TS, `index.html`, scripturi, server, teste), două animații folosite doar
+  de ei și titlurile de secțiune rămase goale: 1074 de linii. Prefixele construite
+  dinamic (`tone-${…}`) sunt păstrate integral, iar clasele din `:not()` nu fac un
+  selector eliminabil. Toate cele 168 de clase din HTML-ul prerandat sunt păstrate.
+- CSS livrat: 87,2 KB → 57,5 KB (16,6 KB → 11,3 KB gzip).
+- ESLint, TypeScript, cele 280 de teste și build-ul cu 22 de pagini au trecut.
+- Comparație pixel cu pixel între build-ul publicat și candidat: 228 de capturi
+  full-page (22 de pagini RO/EN × 2 teme × 360/768/1024/1440 px, plus secțiunile
+  extensibile deschise, erorile formularului și meniul mobil). 227 sunt identice
+  la bit. A 228-a diferă cu 3 pixeli față de prima rulare de referință, exact ca
+  între două rulări ale aceluiași build publicat, și este identică la bit cu a doua.
+- `scripts/qa.mjs` pe candidat: 176 de combinații, 0 probleme (consolă, overflow,
+  axe serious/critical).
+
+Limită: starea de hover și focusul de la tastatură nu sunt incluse în capturi;
+regulile lor folosesc clase care există în sursă și nu au fost eliminate.
+
 ## Dependențe fără vulnerabilități cunoscute — 28 noiembrie 2026
 
 Publicat la 22:36 UTC în release-ul `2026-11-28T22-36-31-604Z-2a3a58ab`;

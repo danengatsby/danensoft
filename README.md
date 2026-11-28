@@ -130,8 +130,11 @@ Site-ul rulează la **https://danenachesoft.space** (HTTP redirectează automat)
 
 | Element | Valoare |
 | --- | --- |
-| Configurație nginx | `/etc/nginx/sites-available/danensoft` |
+| Configurație nginx | `/etc/nginx/sites-available/danensoft`, identică cu [`deploy/nginx-https.conf.example`](deploy/nginx-https.conf.example) |
 | Rădăcină servită | `/var/www/danensoft/current` |
+| Protocol | HTTPS cu HTTP/2 |
+| Jurnale nginx | `/var/log/nginx/danensoft.access.log` și `danensoft.error.log`, separate de celelalte site-uri; 14 zile prin logrotate. Paginile `/cont` nu se jurnalizează. |
+| Cache | `/assets/`: un an, `immutable` (nume cu hash); `/projects/`: 7 zile, deci o imagine înlocuită primește un nume nou; HTML: `no-cache` |
 | Certificat | Let's Encrypt, reînnoit automat de `certbot.timer` |
 | API intern | `http://127.0.0.1:8091` |
 
@@ -183,6 +186,12 @@ Prezentarea companiei este definită în [`src/styles/business.css`](src/styles/
 consecvente, navigare între secțiuni și grile adaptate ecranului. Serviciile sunt
 grupate în dezvoltare, integrări și operare; detaliile tehnice sunt extensibile.
 Pagina principală include o schemă HTML/CSS a soluției și toate cele patru proiecte.
+
+Stilurile se încarcă din `main.tsx` în ordinea `index.css` (bază și componente
+comune), `studio.css`, apoi `business.css`, care are ultimul cuvânt. Regulile
+rămase de la designurile anterioare și componentele nefolosite au fost eliminate
+la 28 noiembrie 2026. Când un element dispare din JSX, ștergeți și clasele lui din
+CSS: un selector a cărui clasă nu mai apare în sursă nu mai poate fi folosit.
 
 Grupurile de servicii, rezumatele procesului și angajamentele se editează în
 [`src/content/presentation.ts`](src/content/presentation.ts). `PageIntro`,

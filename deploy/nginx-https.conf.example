@@ -13,6 +13,14 @@ server {
     client_max_body_size 64k;
     server_name 3.66.232.196 localhost danenachesoft.space www.danenachesoft.space;
 
+    # HTTP/2 se activează separat în fiecare site de pe server (nginx ≥ 1.25.1).
+    http2 on;
+
+    # Jurnale separate de celelalte site-uri de pe server; logrotate acoperă
+    # /var/log/nginx/*.log. Locațiile cu `access_log off` rămân nejurnalizate.
+    access_log /var/log/nginx/danensoft.access.log;
+    error_log /var/log/nginx/danensoft.error.log;
+
     if ($host = www.danenachesoft.space) {
         return 301 https://danenachesoft.space$request_uri;
     }
@@ -105,12 +113,20 @@ server {
     # Fișierele din assets/ au hash în nume, deci pot fi memorate agresiv.
     location /assets/ {
         alias /var/www/danensoft/shared-assets/;
-        expires 1y;
-        add_header Cache-Control "public, immutable";
+        # Un singur antet Cache-Control; `expires` ar fi adăugat un al doilea.
+        add_header Cache-Control "public, max-age=31536000, immutable";
         access_log off;
 
         include snippets/danen-headers.conf;
         include snippets/danen-csp.conf;
+    }
+
+    # Capturile proiectelor nu au hash în nume: o săptămână în cache. La înlocuirea
+    # unei imagini, folosiți un nume nou de fișier. `expires` nu este `add_header`,
+    # deci antetele de securitate și CSP se moștenesc de la nivelul serverului.
+    location /projects/ {
+        try_files $uri =404;
+        expires 7d;
     }
 
     # index.html nu se memorează, ca lansările noi să ajungă imediat la vizitatori.

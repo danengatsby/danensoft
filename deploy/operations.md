@@ -101,7 +101,10 @@ Pentru diagnostic:
 
     sudo systemctl status danen-api nginx danen-monitor.timer danen-backup.timer certbot.timer
     sudo journalctl -u danen-api -u danen-monitor --since today
+    sudo tail -n 50 /var/log/nginx/danensoft.error.log
     curl -fsS https://danenachesoft.space/api/health
+
+Jurnalul de acces al site-ului este /var/log/nginx/danensoft.access.log (din 28 noiembrie 2026); înainte, traficul era amestecat cu al celorlalte site-uri în /var/log/nginx/access.log.
 
 ## GitHub și dezvoltare
 
