@@ -1,4 +1,4 @@
-# Operare și recuperare — 25 septembrie 2026
+# Operare și recuperare — actualizat 28 noiembrie 2026
 
 Aplicația rulează pe Ubuntu AWS, în /var/www/danensoft. Configurația cu secrete este /etc/danen/api.env (root:danen, 0640), iar SQLite este /var/lib/danen/messages.db (danen:danen, 0600).
 Nu copiați aceste fișiere în Git.
@@ -67,7 +67,7 @@ Pentru verificare fără trimitere:
 danen-backup.timer rulează zilnic și păstrează 14 copii SQLite verificate, în /var/backups/danen.
 Testarea restaurării citește efectiv o copie și verifică integrity_check și foreign_key_check.
 
-O copie externă criptată a fost încărcată în Google Drive și verificată prin descărcare, decriptare și verificare SQLite. Transferul zilnic direct de pe server necesită autorizarea Google separată descrisă mai jos. Alternativa SSH/rsync rămâne disponibilă.
+Copia externă zilnică se face în Google Drive prin danen-backup-drive.timer, activ din 28 noiembrie 2026 (prima rulare de pe server: 11:09 UTC, verificată). Procedura este în secțiunea Google Drive de mai jos. Alternativa SSH/rsync rămâne pregătită, dar nu este activată.
 Copia externă include baza și api.env, criptate AES-256-GCM; serverul descarcă, decriptează și verifică copia înainte de a marca succesul.
 Cheia de 32 octeți este /etc/danen/backup.key, root:danen, 0640. Salvați separat o copie a cheii într-un seif/parolier accesibil la recuperare.
 Pierderea serverului și a singurei copii a cheii ar face imposibilă decriptarea. Nu încărcați cheia alături de arhiva externă.
@@ -95,7 +95,7 @@ Migrarea datelor de pe vechiul server rămâne dependentă de acces și de exist
 danen-monitor.timer verifică la fiecare 5 minute HTTPS/API, expirarea certificatului, vechimea backupurilor și cozile de e-mail.
 Alertele și revenirea sunt trimise la MAIL_TO; un incident neschimbat este repetat cel mult o dată pe zi.
 Raport: /var/lib/danen-monitor/status.json, vizibil administratorului și la /admin/health.
-Lipsa backupului extern este raportată explicit ca problemă până la configurare.
+Pentru backupul extern, monitorul cere o copie verificată mai nouă de 36 de ore și timerul corespunzător activ (danen-backup-drive.timer pentru Google Drive).
 Workflow-ul GitHub Production availability verifică suplimentar site-ul și API-ul din afara serverului la fiecare 15 minute. Eșecurile apar în GitHub Actions; notificările depind de preferințele GitHub ale titularului. Execuțiile programate pot fi întârziate de GitHub, iar într-un repository public fără activitate pot fi dezactivate după 60 de zile. Verificați periodic starea workflow-ului.
 Pentru diagnostic:
 
@@ -148,8 +148,9 @@ După autorizare:
     sudo /var/www/danensoft/deploy/activate-drive-backup.sh
 
 Scriptul verifică transferul prin descărcare/decriptare/restaurare înainte de activarea timerului.
-danen-backup-drive.timer este pregătit pentru 03:45 UTC zilnic, cu întârziere aleatoare de până la 15 minute.
-Nu este încă activat: lipsa autorizării este raportată separat de existența copiei manuale.
+danen-backup-drive.timer rulează zilnic la 03:45 UTC, cu întârziere aleatoare de până la 15 minute.
+A fost activat la 28 noiembrie 2026, după autorizarea rclone și o probă verificată. Fiecare rulare descarcă, decriptează și verifică arhiva; rezultatul apare în /var/backups/danen/offsite-status.json și în monitorizare.
+Pentru diagnostic: systemctl list-timers danen-backup-drive și journalctl -u danen-backup-drive -n 20.
 Rclone poate actualiza tokenul numai în directorul privat /etc/danen/drive (danen:danen, 0700; config 0600).
 Fișierul public drive.env.example conține doar numele conexiunii, calea configurației și ID-ul folderului.
 

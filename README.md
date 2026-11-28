@@ -32,8 +32,9 @@ npm run dev        # server de dezvoltare
 Remote-ul `origin` este `https://github.com/danengatsby/danensoft.git`.
 Prima sincronizare folosește conectorul GitHub: cele patru revizii istorice și
 starea curentă sunt importate cu arbori de fișiere identici. Hash-urile commiturilor
-importate diferă; mesajele includ hash-ul original. Istoricul local original
-rămâne în ramura `archive/local-history-20260924`; `main` urmărește `origin/main`.
+importate diferă; mesajele includ hash-ul original. Ramura de arhivă
+`archive/local-history-20260924`, creată la import, nu mai există local sau pe
+GitHub (verificat la 28 noiembrie 2026); `main` urmărește `origin/main`.
 Pentru `git push` direct din shell este necesară autentificarea acestui server
 la noul depozit; conectorul GitHub poate sincroniza modificările independent.
 Depozitul conține sursele; baza SQLite și secretele din `/etc/danen/` rămân
@@ -265,8 +266,14 @@ timpul copierii.
 
 Restaurarea necesită oprirea API-ului, salvarea stării curente, verificarea copiei și gestionarea fișierelor WAL/SHM. Urmați procedura din [deploy/operations.md](deploy/operations.md); nu înlocuiți baza în timp ce API-ul rulează.
 
-Copiile locale rămân pe același server. Este pregătit și un mecanism extern
-prin SSH/rsync, care necesită destinația furnizată de proprietar:
+Copiile locale rămân pe același server. Copia externă zilnică se face în
+Google Drive: `danen-backup-drive.timer`, activ din 28 noiembrie 2026, încarcă o
+arhivă criptată, o descarcă, o decriptează și îi verifică integritatea; se păstrează
+ultimele 14 arhive. Configurarea și diagnosticul sunt în
+[deploy/operations.md](deploy/operations.md#google-drive).
+
+Ca alternativă este pregătit un mecanism extern prin SSH/rsync, neactivat, care
+necesită destinația furnizată de proprietar:
 
 1. Configurați `/etc/danen/backup.env` și `/etc/danen/backup-ssh.conf` folosind
    exemplele din `deploy/`. Cheia SSH și fișierul cu gazdele cunoscute se păstrează
@@ -282,7 +289,7 @@ Numai directoarele externe cu `verified.json` sunt copii confirmate.
 este raportată de systemd, fără să șteargă reușita anterioară. Copiile de pe
 serverul extern nu se șterg automat: retenția trebuie stabilită pe destinație.
 Arhiva include SQLite și configurația SMTP, criptate AES-256-GCM înainte de transferul SSH. Cheia este păstrată separat în /etc/danen/backup.key și trebuie salvată într-un seif extern. Codul se păstrează în GitHub.
-Până la configurare și prima probă reușită, **backupul extern nu este activ**.
+Varianta SSH/rsync **nu este activă**; backupul extern activ este cel din Google Drive.
 
 Serviciul folosește module Node (`node:sqlite`, `node:crypto`, `node:http`) și, doar
 pentru notificările prin e-mail, `nodemailer`.

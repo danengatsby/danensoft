@@ -1,5 +1,40 @@
 # Raport de verificare
 
+## Dependențe fără vulnerabilități cunoscute — 28 noiembrie 2026
+
+**Stare: pregătit în `.build/dist`, nepublicat.** Până la `npm run deploy`, API-ul
+rulează cu nodemailer 9.1.1 din release-ul `2026-11-26T20-28-01-060Z-1945813d`.
+`danen-monitor` rulează din arborele de lucru, deci alertele lui folosesc deja 10.6.1.
+
+- nodemailer 9.1.1 → 10.6.1 închide 12 avertismente de securitate (2 high), în
+  principal în parserul de adrese și în clientul SMTP. Singura schimbare
+  incompatibilă din 10.0.0 este cerința Node ≥ 20; serverul rulează Node 24.21.0.
+- `npm audit fix` actualizează în intervalele existente (patch/minor) dependențele
+  de dezvoltare cu avertismente: vite 7.3.8, vitest 4.1.12, typescript-eslint 8.74.0,
+  undici, zod, minimatch, brace-expansion și source-map-js.
+- `npm audit --audit-level=moderate`, pasul din CI, ar fi picat înainte de
+  actualizare; acum raportează 0 vulnerabilități, la fel ca `npm audit --omit=dev`.
+- Sintaxa scripturilor, ESLint, TypeScript și cele 280 de teste din 16 fișiere au
+  trecut. Build-ul produce 22 de pagini; JS și CSS au aceleași hash-uri ca
+  release-ul activ, deci frontendul nu se schimbă.
+- Testele simulează nodemailer, așa că biblioteca reală a fost verificată separat.
+  Un mesaj construit local, cu transportul în memorie, păstrează From, To,
+  Reply-To, `Message-ID`-ul fixat, antetele `Auto-Submitted` și subiectul cu
+  diacritice. O adresă cu un comentariu RFC 5322 care ascunde altă adresă ajunge
+  numai la destinatarul legitim.
+- Autentificarea la `smtp.gmail.com:587` cu noua versiune a reușit
+  (`scripts/test-mail.mjs`, fără expediere).
+
+Starea producției, verificată la aceeași dată: `/api/health` răspunde `ok`;
+certificatul a fost reînnoit la 24 noiembrie și expiră la 22 februarie 2027;
+backupul local zilnic și backupul criptat zilnic în Google Drive (timer activ din
+28 noiembrie) au reușit, inclusiv descărcarea, decriptarea și verificarea; toate
+cele șase verificări ale monitorului sunt `ok`.
+
+Limite: nu s-a trimis niciun e-mail real, deci livrarea în Inbox cu noua versiune
+nu a fost verificată. Ramura Dependabot `nodemailer-10.0.10` devine inutilă după
+sincronizarea pe GitHub.
+
 ## Formular: termen de așteptare și erori explicite — 25 septembrie 2026
 
 Publicat în release-ul `2026-09-25T05-36-12-501Z-0c0ac0c4`.

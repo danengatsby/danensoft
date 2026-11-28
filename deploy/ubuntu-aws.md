@@ -18,8 +18,9 @@ SMTP și HTTPS activate și verificate la 2026-09-25.
 - SMTP: smtp.gmail.com:587 cu STARTTLS; cont moldovanlux@gmail.com.
 - DANEN_HTTPS=1; cookie-uri HttpOnly, SameSite=Strict și Secure.
 - Certificat Let's Encrypt: /etc/letsencrypt/live/danenachesoft.space/.
-- Expirarea certificatului curent: 2026-12-24; certbot.timer activ.
+- Certificatul se reînnoiește automat prin certbot.timer; ultima reînnoire: 2026-11-24, expiră la 2027-02-22. Monitorul alertează sub 14 zile.
 - Backup zilnic SQLite: danen-backup.timer, /var/backups/danen, 14 copii.
+- Backup extern zilnic criptat: danen-backup-drive.timer, Google Drive, 14 arhive; activ din 2026-11-28.
 
 Configurația de e-mail și cheile private rămân în afara repository-ului.
 Nu afișați api.env în jurnale, conversații sau rapoarte.
