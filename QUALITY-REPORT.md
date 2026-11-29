@@ -2,7 +2,13 @@
 
 ## Autentificare reparată; hero cu proiect real, buget în formular, pagini de cont unificate — 29 noiembrie 2026
 
-**Verificat, nepublicat.**
+**Publicat la 00:39 UTC** în release-ul `2026-11-29T00-38-56-553Z-1f8d6449`; `previous`
+păstrează `2026-11-28T23-48-12-772Z-92d48cb1`. După publicare, pe producție: Chromium
+trimite formularul de autentificare cu `Origin: null` și primește 401 cu mesajul
+„E-mail sau parolă greșită”, nu 403; tabelul `messages` are coloana `budget`; antetul
+nu mai are link către cont, iar subsolul îl păstrează; `scripts/qa.mjs` pe
+https://danenachesoft.space: 176 de combinații, 0 probleme. CI-ul GitHub a trecut pe
+commitul publicat.
 
 **Defect în producție, găsit în timpul verificării.** Paginile de cont trimit
 `Referrer-Policy: no-referrer`. Cu această politică, Chromium trimite `Origin: null`
