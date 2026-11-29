@@ -1,10 +1,12 @@
-import { company } from '../content/site'
+import { budgets, company } from '../content/site'
 
 export type ContactValues = {
   name: string
   email: string
   organisation: string
   topic: string
+  /** Opțional: o valoare din `budgets` sau șir gol. */
+  budget: string
   message: string
 }
 
@@ -40,6 +42,7 @@ export function mailtoHref(values: ContactValues, t: (text: string) => string = 
     `${t('E-mail')}: ${values.email}`,
     values.organisation ? `${t('Organizație')}: ${values.organisation}` : null,
     `${t('Subiect')}: ${t(values.topic)}`,
+    values.budget ? `${t('Buget orientativ')}: ${t(budgets.find((item) => item.value === values.budget)?.label ?? values.budget)}` : null,
     '',
     values.message,
   ]

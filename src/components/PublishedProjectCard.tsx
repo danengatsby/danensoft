@@ -21,10 +21,13 @@ export default function PublishedProjectCard({ project }: { project: Project }) 
           {project.preview && (
             <img src={project.preview} alt="" width="1200" height="780" loading="lazy" />
           )}
-          <span className="published-project__badge">{t("Proiect real")}</span>
         </div>
         <div className="published-project__body">
-          <span className="published-project__category">{t(project.category)}</span>
+          {/* Eticheta stă lângă categorie, nu peste captură, ca să nu acopere titlul proiectului. */}
+          <div className="published-project__meta">
+            <span className="published-project__category">{t(project.category)}</span>
+            <span className="published-project__badge">{t("Proiect real")}</span>
+          </div>
           <h3>{t(name)}</h3>
           <p className="published-project__subtitle">{t(subtitle.join(' — '))}</p>
           <p className="published-project__description">{t(project.summary ?? project.approach)}</p>

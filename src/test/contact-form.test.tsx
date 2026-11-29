@@ -34,6 +34,7 @@ describe('validate()', () => {
       email: '',
       organisation: '',
       topic: 'x',
+      budget: '',
       message: '',
     })
     expect(errors.name).toBeDefined()
@@ -47,6 +48,7 @@ describe('validate()', () => {
       email: 'ana@localhost',
       organisation: '',
       topic: 'x',
+      budget: '',
       message: 'Un mesaj suficient de lung pentru validare.',
     })
     expect(errors.email).toBeDefined()
@@ -58,6 +60,7 @@ describe('validate()', () => {
       email: 'ana@exemplu.ro',
       organisation: 'Exemplu SRL',
       topic: 'x',
+      budget: '',
       message: 'Avem un proces manual de introducere a facturilor.',
     })
     expect(errors).toEqual({})
@@ -65,7 +68,7 @@ describe('validate()', () => {
 
   it.each([5000, 5001, 5100])('verifică limita pentru un mesaj de %i caractere', (length) => {
     const errors = validate({
-      name: 'Ana Popescu', email: 'ana@exemplu.ro', organisation: '', topic: 'x',
+      name: 'Ana Popescu', email: 'ana@exemplu.ro', organisation: '', topic: 'x', budget: '',
       message: 'a'.repeat(length),
     })
     if (length <= 5000) expect(errors.message).toBeUndefined()
@@ -74,7 +77,7 @@ describe('validate()', () => {
 
   it('include spațiile marginale în limita mesajului', () => {
     expect(validate({
-      name: 'Ana Popescu', email: 'ana@exemplu.ro', organisation: '', topic: 'x',
+      name: 'Ana Popescu', email: 'ana@exemplu.ro', organisation: '', topic: 'x', budget: '',
       message: ` ${'a'.repeat(5000)} `,
     }).message).toMatch(/5\.000 de caractere/)
   })
@@ -136,7 +139,42 @@ describe('<ContactForm />', () => {
     expect(JSON.parse(options.body)).toMatchObject({
       name: 'Ana Popescu',
       email: 'ana@exemplu.ro',
+      budget: '',
     })
+  })
+
+  it('trimite bugetul ales și golește câmpul după succes', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+    renderForm()
+
+    const budget = screen.getByLabelText(/buget orientativ/i)
+    expect(budget).toHaveValue('')
+    expect(budget).not.toBeRequired()
+    await fillValidForm(user)
+    await user.selectOptions(budget, '3.000–10.000 €')
+    await user.click(screen.getByRole('button', { name: /trimite mesajul/i }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(/mesaj trimis/i)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).budget).toBe('3000-10000')
+    expect(budget).toHaveValue('')
+  })
+
+  it('arată eroarea serverului pentru buget și mută focusul pe câmp', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'Date invalide.', fields: ['budget'] }), { status: 422 })))
+    renderForm()
+
+    await fillValidForm(user)
+    await user.selectOptions(screen.getByLabelText(/buget orientativ/i), 'Sub 1.000 €')
+    await user.click(screen.getByRole('button', { name: /trimite mesajul/i }))
+
+    const budget = screen.getByLabelText(/buget orientativ/i)
+    expect(await screen.findByText(/alegeți un interval de buget din listă/i)).toBeInTheDocument()
+    expect(budget).toHaveFocus()
+    expect(budget).toHaveAttribute('aria-invalid', 'true')
+    expect(budget).toHaveValue('sub-1000')
   })
 
   it('nu pretinde succes când serverul respinge cererea', async () => {

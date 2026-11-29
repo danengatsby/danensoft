@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer'
+import { budgetLabel } from './budgets.mjs'
 
 /**
  * Trimiterea de e-mail este opțională. Fără variabilele de mai jos, serviciul
@@ -75,6 +76,7 @@ function notificationMail(values, { fromAccount } = {}) {
       `E-mail:      ${values.email}`,
       values.organisation ? `Organizație: ${values.organisation}` : null,
       values.topic ? `Subiect:     ${values.topic}` : null,
+      values.budget ? `Buget:       ${budgetLabel(values.budget)}` : null,
       `Cont:        ${fromAccount ?? 'trimis fără autentificare'}`,
       '',
       values.message,

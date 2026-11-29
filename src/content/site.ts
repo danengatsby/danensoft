@@ -161,6 +161,18 @@ export const process: ProcessStep[] = [
   },
 ]
 
+/**
+ * Intervalele de buget din formularul de contact (câmp opțional). `value` este stabil și
+ * îl validează serverul; lista trebuie să rămână identică cu `server/budgets.mjs`.
+ */
+export const budgets = [
+  { value: 'sub-1000', label: 'Sub 1.000 €' },
+  { value: '1000-3000', label: '1.000–3.000 €' },
+  { value: '3000-10000', label: '3.000–10.000 €' },
+  { value: 'peste-10000', label: 'Peste 10.000 €' },
+  { value: 'nestiut', label: 'Încă nu știu' },
+] as const
+
 export type Project = {
   id: string
   title: string

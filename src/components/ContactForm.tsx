@@ -8,7 +8,7 @@ import {
   type FormEvent,
 } from 'react'
 import { Link } from './LocalizedLink'
-import { company, services } from '../content/site'
+import { budgets, company, services } from '../content/site'
 import {
   mailtoHref,
   MESSAGE_MAX_LENGTH,
@@ -41,6 +41,7 @@ const EMPTY: Values = {
   email: '',
   organisation: '',
   topic: services[0].title,
+  budget: '',
   message: '',
 }
 
@@ -212,6 +213,29 @@ export default function ContactForm() {
             </select>
             {errors.topic && <p className="field__error" id="topic-error">{t(errors.topic)}</p>}
           </div>
+        </div>
+
+        <div className="field field--half">
+          <label className="field__label" htmlFor="budget">{t("Buget orientativ ")}<span className="muted">{t("(opțional)")}</span>
+          </label>
+          <select
+            id="budget"
+            name="budget"
+            disabled={pending}
+            value={values.budget}
+            onChange={update('budget')}
+            aria-invalid={Boolean(errors.budget)}
+            aria-describedby={errors.budget ? 'budget-hint budget-error' : 'budget-hint'}
+          >
+            <option value="">{t("Nu precizez")}</option>
+            {budgets.map((budget) => (
+              <option key={budget.value} value={budget.value}>
+                {t(budget.label)}
+              </option>
+            ))}
+          </select>
+          <p className="field__hint" id="budget-hint">{t("Ne ajută să propunem o soluție potrivită de la început.")}</p>
+          {errors.budget && <p className="field__error" id="budget-error">{t(errors.budget)}</p>}
         </div>
 
         <div className="field">

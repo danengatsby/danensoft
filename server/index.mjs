@@ -8,6 +8,7 @@ import {
 } from './auth.mjs'
 import { contactEmailJobs, mailConfigured, sendMail } from './mail.mjs'
 import { createMailWorker } from './mail-worker.mjs'
+import { BUDGETS } from './budgets.mjs'
 import {
   CSP,
   csv,
@@ -149,9 +150,16 @@ function startSession(res, account, target) {
  * Ordinea verificărilor: `Origin` când există, altfel `Sec-Fetch-Site`, pe care
  * browserele îl trimit chiar și când omit `Origin`. Cererile fără niciunul
  * (curl, scripturi) sunt acceptate: nu au cookie-uri de furat, deci nu sunt CSRF.
+ *
+ * `Origin: null` apare la formularele de pe paginile de cont: ele trimit
+ * `Referrer-Policy: no-referrer`, ca tokenurile din adresă să nu ajungă în jurnale,
+ * iar cu această politică browserele trimit `null` chiar și pentru propria origine.
+ * Valoarea `null` vine însă și din iframe-uri izolate sau din redirecționări străine,
+ * deci este acceptată numai când browserul confirmă separat `Sec-Fetch-Site: same-origin`.
  */
 function sameOrigin(req) {
   const origin = req.headers.origin
+  if (origin === 'null') return req.headers['sec-fetch-site'] === 'same-origin'
   if (origin) {
     try {
       return new URL(origin).origin === (HTTPS ? 'https://' : 'http://') + req.headers.host
@@ -175,6 +183,8 @@ function validate(payload) {
     email: clean(payload.email, 200),
     organisation: clean(payload.organisation, 160),
     topic: clean(payload.topic, 120),
+    // Opțional; acceptat doar dintr-o listă fixă, ca în notificare să nu ajungă text liber.
+    budget: clean(payload.budget, 40),
     // Mesajul se păstrează integral; depășirea limitei este o eroare de validare.
     message: String(payload.message ?? ''),
   }
@@ -185,6 +195,7 @@ function validate(payload) {
   if (values.message.trim().length < 20 || values.message.length > MESSAGE_MAX_LENGTH) {
     errors.push('message')
   }
+  if (values.budget && !BUDGETS.some((budget) => budget.value === values.budget)) errors.push('budget')
 
   return { values, errors }
 }
@@ -229,7 +240,7 @@ const server = createServer(async (req, res) => {
         return json(res, 400, { error: 'Corp invalid.' })
       }
 
-      const invalidTypes = ['name', 'email', 'organisation', 'topic', 'message', 'website']
+      const invalidTypes = ['name', 'email', 'organisation', 'topic', 'budget', 'message', 'website']
         .filter((field) => payload[field] !== undefined && typeof payload[field] !== 'string')
       if (invalidTypes.length) {
         return json(res, 422, { error: 'Câmpurile trebuie să conțină text.', fields: invalidTypes })

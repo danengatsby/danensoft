@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { CONTACT_TIMEOUT_MS, sendContact } from '../lib/contact-request'
 
-const values = { name: 'Ana Test', email: 'ana@example.com', organisation: '', topic: 'Altceva', message: 'Un mesaj de test suficient de lung.' }
+const values = { name: 'Ana Test', email: 'ana@example.com', organisation: '', topic: 'Altceva', budget: '', message: 'Un mesaj de test suficient de lung.' }
 const submit = (signal = new AbortController().signal) => sendContact('/api/contact', values, signal)
 
 beforeEach(() => vi.useFakeTimers())

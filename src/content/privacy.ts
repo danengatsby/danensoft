@@ -8,7 +8,7 @@
 
 export type PrivacySection = { title: string; body: string[] }
 
-export const privacyUpdated = '25 septembrie 2026'
+export const privacyUpdated = '29 noiembrie 2026'
 
 export const privacySections: PrivacySection[] = [
   {
@@ -21,14 +21,14 @@ export const privacySections: PrivacySection[] = [
   {
     title: 'Ce date colectăm prin formular',
     body: [
-      'Formularul de contact solicită numele, adresa de e-mail, opțional organizația, subiectul ales și mesajul dumneavoastră. Nu cerem alte date și nu folosim câmpuri ascunse de profilare.',
+      'Formularul de contact solicită numele, adresa de e-mail, opțional organizația și bugetul orientativ, subiectul ales și mesajul dumneavoastră. Nu cerem alte date și nu folosim câmpuri ascunse de profilare.',
       'Există un singur câmp ascuns, o capcană anti-robot care trebuie să rămână goală. Conținutul lui nu este stocat și nu este transmis nicăieri.',
     ],
   },
   {
     title: 'Ce se întâmplă cu mesajul trimis',
     body: [
-      'Mesajul este transmis către serverul nostru și salvat într-o bază de date găzduită pe acel server. O notificare care include numele, adresa de e-mail, organizația și subiectul completate, precum și textul mesajului, este expediată prin serviciul Gmail al Google către moldovanlux@gmail.com, pentru a putea răspunde solicitării.',
+      'Mesajul este transmis către serverul nostru și salvat într-o bază de date găzduită pe acel server. O notificare care include numele, adresa de e-mail, organizația, subiectul și bugetul completate, precum și textul mesajului, este expediată prin serviciul Gmail al Google către moldovanlux@gmail.com, pentru a putea răspunde solicitării.',
       'La adresa de e-mail completată în formular trimitem, tot prin Gmail, o confirmare automată de primire. Confirmarea nu include textul mesajului sau detaliile organizației.',
       'Accesul la mesajele salvate este restricționat: doar contul cu rol de administrator le poate vedea. Nu sunt publice și nu apar nicăieri pe site.',
       'Nu reținem adresa dumneavoastră IP împreună cu mesajul. Adresele IP sunt folosite temporar, doar în memoria serverului, pentru a limita trimiterile repetate și a bloca roboții.',

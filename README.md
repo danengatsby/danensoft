@@ -103,9 +103,17 @@ cp .env.example .env.local
 # completați VITE_CONTACT_ENDPOINT cu un endpoint care acceptă POST JSON
 ```
 
-Endpoint-ul primește `{ name, email, organisation, topic, message }` și confirmă
+Endpoint-ul primește `{ name, email, organisation, topic, budget, message }` și confirmă
 salvarea printr-un status 2xx cu JSON `{ "ok": true }`. Nu puneți chei private în cod: variabilele `VITE_*`
 ajung în bundle-ul livrat browserului.
+
+Câmpul `budget` este opțional: șir gol sau una dintre valorile din
+[`server/budgets.mjs`](server/budgets.mjs) (aceeași listă ca `budgets` din
+`src/content/site.ts`, verificată de un test). Orice altă valoare primește 422.
+Eticheta intervalului apare în notificarea administratorului, în `/admin` și în
+exportul CSV; confirmarea trimisă vizitatorului nu o include. Pentru alte
+intervale, modificați ambele liste și traducerile din `english.ts`; valorile
+deja salvate rămân în bază și apar ca atare dacă nu mai au etichetă.
 
 Formularul așteaptă cel mult 15 secunde pentru răspunsul complet. Limita include
 citirea JSON-ului, iar cererea este anulată la expirare sau părăsirea paginii.
@@ -185,7 +193,7 @@ Prezentarea companiei este definită în [`src/styles/business.css`](src/styles/
 încărcat după stilurile de bază. Paginile folosesc titluri compacte, panouri
 consecvente, navigare între secțiuni și grile adaptate ecranului. Serviciile sunt
 grupate în dezvoltare, integrări și operare; detaliile tehnice sunt extensibile.
-Pagina principală include o schemă HTML/CSS a soluției și toate cele patru proiecte.
+Pagina principală arată lângă titlu primul proiect publicat, cu captura reală și link către studiul de caz, urmat de celelalte trei (`HeroShowcase`). Pe telefon, proiectul apare imediat după text.
 
 Stilurile se încarcă din `main.tsx` în ordinea `index.css` (bază și componente
 comune), `studio.css`, apoi `business.css`, care are ultimul cuvânt. Regulile
@@ -369,7 +377,7 @@ rulează la pornirea serviciului, fără schimbarea conturilor sau mesajelor.
 
 ### Conturi de client
 
-Vizitatorii își pot crea cont la `/cont/inregistrare`. După autentificare, `/cont`
+Vizitatorii își pot crea cont la `/cont/inregistrare`; linkul „Cont client” este în subsol, nu în antet. După autentificare, `/cont`
 arată cererile trimise **din acel cont**, cu starea fiecăreia. Paginile sunt
 randate pe server, ca și administrarea.
 
@@ -420,7 +428,9 @@ deja cont, actualizează parola și rolul și invalidează sesiunile anterioare.
 - baza păstrează doar SHA-256 al tokenului de sesiune, ca și pentru linkurile de
   confirmare și resetare: o copie a bazei sau un backup nu conține sesiuni utilizabile
 - pe cererile care schimbă starea: antetul `Origin`, iar în lipsa lui
-  `Sec-Fetch-Site`
+  `Sec-Fetch-Site`. `Origin: null` este acceptat numai împreună cu
+  `Sec-Fetch-Site: same-origin`: paginile de cont trimit `Referrer-Policy: no-referrer`,
+  iar cu această politică browserele trimit `null` și pentru propriile formulare
 - corpul cererii este limitat la 64 KB (peste, răspunde `413`)
 - exportul CSV neutralizează celulele care încep cu `= + - @`, ca un mesaj
   trimis din exterior să nu devină formulă în Excel

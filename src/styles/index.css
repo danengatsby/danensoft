@@ -419,10 +419,6 @@ a:hover {
   right: 0;
 }
 
-.nav__link--account {
-  color: var(--c-ink-muted);
-}
-
 .site-header__actions {
   display: flex;
   align-items: center;
@@ -1240,6 +1236,10 @@ code {
 .field {
   display: grid;
   gap: 0.5rem;
+}
+
+.field--half {
+  max-width: 24rem;
 }
 
 .field__label {

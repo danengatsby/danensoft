@@ -1,5 +1,48 @@
 # Raport de verificare
 
+## Autentificare reparată; hero cu proiect real, buget în formular, pagini de cont unificate — 29 noiembrie 2026
+
+**Verificat, nepublicat.**
+
+**Defect în producție, găsit în timpul verificării.** Paginile de cont trimit
+`Referrer-Policy: no-referrer`. Cu această politică, Chromium trimite `Origin: null`
+la propriile formulare, iar serverul răspundea `403 Origine respinsă`. O încercare
+din Chromium pe https://danenachesoft.space, cu o adresă inexistentă, a confirmat
+403 la autentificare. Sunt afectate autentificarea, înregistrarea, recuperarea și
+confirmarea adresei, inclusiv accesul administratorului; defectul exista din
+release-urile din 25 septembrie. Corectura acceptă `Origin: null` numai cu
+`Sec-Fetch-Site: same-origin` și păstrează `no-referrer`. Teste noi: formularul trimis
+ca de browser este procesat (401 pentru parolă greșită), iar `null` cu `cross-site`,
+`same-site`, `none` sau fără `Sec-Fetch-Site` primește 403; fără corectură, testul
+pozitiv pică. Pe serverul local, Chromium ajunge la mesajul „E-mail sau parolă greșită”.
+
+**Pagina principală.** Schema abstractă din dreapta titlului este înlocuită de primul
+proiect publicat (Contabo), cu captura reală, și de celelalte trei proiecte, toate
+cu link către studiul de caz. Pe telefon (390 px), proiectul începe la 653 px, adică
+în primul ecran; înainte, primul proiect apărea după aproximativ 3,3 ecrane.
+`DeliveryOverview`, stilurile și cele 15 traduceri folosite doar de el au fost șterse.
+
+**Antet și carduri.** „Cont” a fost scos din meniul principal; „Cont client” rămâne
+în subsol. Pe telefon, RO/EN au 41×31 px în loc de 35×26, iar antetul rămâne la 85 px.
+Eticheta „Proiect real” stă lângă categorie, nu peste captura proiectului.
+
+**Buget orientativ (opțional).** Formularul are un câmp cu cinci intervale. Serverul
+acceptă doar valorile din `server/budgets.mjs` (422 pentru rest) și salvează valoarea
+într-o coloană nouă, `messages.budget`, adăugată fără să afecteze versiunea precedentă.
+Eticheta apare în notificarea administratorului, în `/admin` și în CSV, nu și în
+confirmarea către vizitator. Nota de confidențialitate menționează câmpul (RO/EN) și
+are data 29 noiembrie 2026. Intervalele sunt propuse și trebuie confirmate de titular.
+
+**Paginile de cont și administrarea** folosesc paleta, fonturile și tema salvată
+ale site-ului, cu logo-ul „Dan Enache” și link înapoi. Tema se aplică printr-un script
+inline permis prin hash în CSP; pe serverul local, CSP nu l-a blocat.
+
+Verificări: sintaxa, ESLint, TypeScript și 307 teste din 19 fișiere au trecut.
+`scripts/qa.mjs` pe candidat: 176 de combinații, 0 probleme. axe pe paginile de cont
+(înregistrare, autentificare, eroare de autentificare, recuperare EN) și pe
+administrare cu date fictive: 0 încălcări serious/critical în ambele teme, la 390 și
+1280 px, fără overflow. Nu s-au trimis e-mailuri și nu s-au creat date în producție.
+
 ## Sesiuni păstrate ca hash; spațiul pe disc monitorizat — 28 noiembrie 2026
 
 **Sesiuni — publicat la 23:48 UTC** în release-ul

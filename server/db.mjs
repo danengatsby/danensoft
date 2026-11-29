@@ -46,6 +46,8 @@ const columns = (table) => db.prepare(`PRAGMA table_info(${table})`).all().map((
 for (const [column, definition] of [
   ['status', "TEXT NOT NULL DEFAULT 'primit'"],
   ['user_id', 'INTEGER REFERENCES users (id) ON DELETE SET NULL'],
+  // Aditivă: o versiune precedentă ignoră coloana, iar inserările ei primesc valoarea implicită.
+  ['budget', "TEXT NOT NULL DEFAULT ''"],
 ]) {
   if (!columns('messages').includes(column)) {
     db.exec(`ALTER TABLE messages ADD COLUMN ${column} ${definition}`)
@@ -96,8 +98,8 @@ export const accountMailQueue = createMailQueue(db, { account: true })
 
 const q = {
   insertMessage: db.prepare(`
-    INSERT INTO messages (created_at, name, email, organisation, topic, message, user_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO messages (created_at, name, email, organisation, topic, budget, message, user_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `),
   listMessages: db.prepare(`
     SELECT m.*, u.email AS owner_email
@@ -139,6 +141,7 @@ export const messages = {
       m.email,
       m.organisation ?? '',
       m.topic ?? '',
+      m.budget ?? '',
       m.message,
       userId,
     ),

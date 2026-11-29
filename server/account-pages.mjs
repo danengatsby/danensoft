@@ -1,6 +1,6 @@
 import { shell, escapeHtml as e } from './pages.mjs'
 const en = {
-  'Contul meu':'My account', 'Înapoi la site':'Back to website', 'Autentificare':'Sign in',
+  'Contul meu':'My account', 'Înapoi la site':'Back to website', 'Navigare':'Navigation', 'Autentificare':'Sign in',
   'Creare cont':'Create account', 'Nume':'Name', 'E-mail':'Email', 'Parolă':'Password',
   'Parola actuală':'Current password', 'Parola nouă':'New password', 'Repetați parola nouă':'Confirm new password',
   'Minimum 10, maximum 128 de caractere.':'Between 10 and 128 characters.',
@@ -85,10 +85,13 @@ export function accountView(kind, { lang = 'ro', error, notice, values = {}, tok
     body = '<p>' + t('Dacă adresa poate fi folosită, veți primi un e-mail cu pașii următori. Verificați și folderul Spam.') + '</p>' +
       link('/cont/autentificare', 'Autentificare')
   }
-  return shell(t(title), '<main class="wrap" style="max-width:46rem"><header><h1>' + e(t(title)) +
-    '</h1><a class="btn" href="' + (lang === 'en' ? '/en' : '/') + '">' + t('Înapoi la site') +
-    '</a></header><nav aria-label="Language"><a href="' + e(currentPath + '?lang=' + (lang === 'en' ? 'ro' : 'en') + (token ? '&token=' + encodeURIComponent(token) : '')) +
-    '" lang="' + (lang === 'en' ? 'ro' : 'en') + '">' + (lang === 'en' ? 'Română' : 'English') + '</a></nav>' +
+  const home = lang === 'en' ? '/en/' : '/'
+  // Același brand ca pe site, ca vizitatorul să știe că a rămas în același loc.
+  return shell(t(title), '<main class="wrap" style="max-width:46rem"><div class="topbar"><a class="brand" href="' + home +
+    '"><span aria-hidden="true">DE</span>Dan Enache</a><nav aria-label="' + t('Navigare') + '"><a href="' +
+    e(currentPath + '?lang=' + (lang === 'en' ? 'ro' : 'en') + (token ? '&token=' + encodeURIComponent(token) : '')) +
+    '" lang="' + (lang === 'en' ? 'ro' : 'en') + '">' + (lang === 'en' ? 'Română' : 'English') + '</a><a href="' + home + '">' +
+    t('Înapoi la site') + '</a></nav></div><header><h1>' + e(t(title)) + '</h1></header>' +
     (error ? '<p role="alert" class="error">' + e(t(error)) + '</p>' : '') +
     (notice ? '<p role="status" class="ok">' + e(t(notice)) + '</p>' : '') + body + '</main>', lang)
 }

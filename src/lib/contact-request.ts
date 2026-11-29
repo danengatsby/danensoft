@@ -31,6 +31,7 @@ const fieldMessages: Record<keyof ContactValues, string> = {
   email: 'Introduceți o adresă de e-mail validă.',
   organisation: 'Verificați organizația completată.',
   topic: 'Selectați un subiect valid.',
+  budget: 'Alegeți un interval de buget din listă.',
   message: 'Verificați mesajul: între 20 și 5.000 de caractere.',
 }
 

@@ -1,7 +1,7 @@
 import { useLanguage } from '../hooks/useLanguage'
 import { Link } from '../components/LocalizedLink'
 import SectionHead from '../components/SectionHead'
-import DeliveryOverview from '../components/DeliveryOverview'
+import HeroShowcase from '../components/HeroShowcase'
 import PublishedProjectCard from '../components/PublishedProjectCard'
 import ProcessSteps from '../components/ProcessSteps'
 import ContactCTA from '../components/ContactCTA'
@@ -27,7 +27,7 @@ export default function Home() {
           </div>
           <div className="company-hero__audiences"><span>{t("Soluții pentru")}</span>{audiences.map((item) => <span key={item}>{t(item)}</span>)}</div>
         </div>
-        <DeliveryOverview />
+        <HeroShowcase />
       </section>
       <div className="wrap"><ul className="commitment-strip">{commitments.map((item) => <li key={item.title}><CheckIcon /><div><strong>{t(item.title)}</strong><p>{t(item.body)}</p></div></li>)}</ul></div>
 

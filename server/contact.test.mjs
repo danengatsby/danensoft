@@ -100,7 +100,7 @@ it.each(['null', '[]', 'true', '42', '"text"', '{'])('respinge corpul JSON inval
   expect(db.prepare('SELECT COUNT(*) AS n FROM messages').get().n).toBe(before)
 })
 
-it.each(['name', 'email', 'organisation', 'topic', 'message', 'website'])(
+it.each(['name', 'email', 'organisation', 'topic', 'budget', 'message', 'website'])(
   'respinge tipul invalid al câmpului %s fără a-l converti sau salva',
   async (field) => {
     const before = db.prepare('SELECT COUNT(*) AS n FROM messages').get().n
@@ -213,6 +213,48 @@ it.each(['first,last@example.test', 'first;last@example.test', '<visitor@example
   },
 )
 
+it('salvează bugetul ales și îl include doar în notificarea administratorului', async () => {
+  const response = await api('/api/contact', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Budget Test', email: 'budget@example.invalid', budget: '3000-10000', message: 'Cerere validă cu buget orientativ.' }),
+  })
+  expect(response.status).toBe(201)
+  const message = db.prepare('SELECT id, budget FROM messages ORDER BY id DESC LIMIT 1').get()
+  expect(message.budget).toBe('3000-10000')
+  const payload = (kind) => JSON.parse(db.prepare('SELECT payload FROM mail_jobs WHERE message_id = ? AND kind = ?').get(message.id, kind).payload)
+  expect(payload('admin').text).toContain('Buget:       3.000–10.000 €')
+  expect(payload('confirmation').text).not.toContain('3.000')
+})
+
+it('salvează bugetul gol când câmpul lipsește', async () => {
+  const response = await api('/api/contact', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'No Budget', email: 'nobudget@example.invalid', message: 'Cerere validă fără buget orientativ.' }),
+  })
+  expect(response.status).toBe(201)
+  const message = db.prepare('SELECT id, budget FROM messages ORDER BY id DESC LIMIT 1').get()
+  expect(message.budget).toBe('')
+  const admin = JSON.parse(db.prepare("SELECT payload FROM mail_jobs WHERE message_id = ? AND kind = 'admin'").get(message.id).payload)
+  expect(admin.text).not.toContain('Buget:')
+})
+
+it.each(['1 milion', 'sub-1000 ', '<script>', 'SUB-1000'])('respinge bugetul necunoscut %s fără a salva', async (budget) => {
+  const before = db.prepare('SELECT COUNT(*) AS n FROM messages').get().n
+  const response = await api('/api/contact', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Bad Budget', email: 'bad@example.invalid', budget, message: 'Cerere cu un buget care nu este în listă.' }),
+  })
+  // Spațiile marginale se elimină, deci „sub-1000 ” este acceptat ca „sub-1000”.
+  if (budget.trim() === 'sub-1000') {
+    expect(response.status).toBe(201)
+    expect(db.prepare('SELECT budget FROM messages ORDER BY id DESC LIMIT 1').get().budget).toBe('sub-1000')
+    return
+  }
+  expect(response.status).toBe(422)
+  expect(await response.json()).toMatchObject({ fields: ['budget'] })
+  expect(db.prepare('SELECT COUNT(*) AS n FROM messages').get().n).toBe(before)
+})
+
 it('persistă ambele notificări înainte de 201 chiar și fără SMTP configurat', async () => {
   const response = await api('/api/contact', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -323,6 +365,26 @@ it('expired token is rejected and a second request invalidates the first token',
 
 it.each(['/cont/iesire', '/admin/logout'])('rejects cross-origin logout %s', async path => {
   expect((await api(path, { method:'POST', headers:{ Origin:'https://foreign.invalid' } })).status).toBe(403)
+})
+
+// Paginile de cont trimit `Referrer-Policy: no-referrer`; cu ea, Chromium și Firefox
+// trimit `Origin: null` la propriile formulare. Cererea trebuie procesată, nu respinsă.
+it('acceptă formularele de cont trimise de browser cu Origin null din propria origine', async () => {
+  const page = await api('/cont/autentificare')
+  expect(page.headers.get('referrer-policy')).toBe('no-referrer')
+  const login = await api('/cont/autentificare', {
+    method: 'POST',
+    headers: { Origin: 'null', 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'email=nimeni%40example.invalid&password=parola-gresita-1',
+  })
+  expect(login.status).toBe(401)
+  expect(await login.text()).toContain('E-mail sau parolă greșită.')
+})
+
+it.each([['cross-site'], ['same-site'], ['none'], [undefined]])('respinge Origin null când Sec-Fetch-Site este %s', async (site) => {
+  const headers = { Origin: 'null', 'Content-Type': 'application/x-www-form-urlencoded', ...(site ? { 'Sec-Fetch-Site': site } : {}) }
+  const response = await api('/cont/autentificare', { method: 'POST', headers, body: 'email=nimeni%40example.invalid&password=parola-gresita-1' })
+  expect(response.status).toBe(403)
 })
 
 it('health returns no secrets; account pages are private and translated', async () => {
