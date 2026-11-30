@@ -83,8 +83,8 @@ server {
     }
 
     # Pinacoteca (/var/www/pict): galerie statică de pictură, separată de site.
-    # Are propria politică CSP, fiindcă încarcă imagini de pe Wikimedia și fonturi
-    # Google. `^~` împiedică regula `\.html$` de mai jos să preia /pict/index.html.
+    # Are propria politică CSP, fiindcă încarcă imagini de pe Wikimedia (fonturile sunt
+    # locale). `^~` împiedică regula `\.html$` de mai jos să preia /pict/index.html.
     location = /pict {
         return 301 /pict/;
     }
@@ -94,11 +94,11 @@ server {
         index index.html;
 
         add_header Cache-Control "no-cache" always;
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://thumb.wikimedia.org https://upload.wikimedia.org; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://thumb.wikimedia.org https://upload.wikimedia.org; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'" always;
         include snippets/danen-headers.conf;
 
-        # Generatorul și sursa catalogului rămân doar pe server.
-        location ~ ^/pict/(tools/|README\.md$|data/catalog\.json$) {
+        # Generatorul, sursa catalogului și fișierele ascunse (.git etc.) rămân doar pe server.
+        location ~ ^/pict/((.*/)?\.|tools/|README\.md$|data/catalog\.json$) {
             return 404;
         }
     }
