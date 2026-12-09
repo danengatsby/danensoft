@@ -10,6 +10,32 @@ function showError(message) {
   document.querySelector('#error').hidden = false
 }
 
+function renderVisitors(visitors = []) {
+  const visitorRows = document.querySelector('#visitor-rows')
+  visitorRows.replaceChildren()
+  if (!visitors.length) {
+    const row = document.createElement('tr')
+    const cell = document.createElement('td')
+    cell.colSpan = 6
+    cell.textContent = 'Vizitele vor apărea aici după activarea raportării.'
+    row.append(cell)
+    visitorRows.append(row)
+  } else {
+    const exactDate = value => new Intl.DateTimeFormat('ro-RO', { dateStyle:'short', timeStyle:'short', timeZone:'Europe/Bucharest' }).format(new Date(value))
+    for (const visit of visitors) {
+      const row = document.createElement('tr')
+      const pages = Array.isArray(visit.pages) && visit.pages.length ? visit.pages.join(', ') : '—'
+      const location = [visit.city, visit.region, visit.country].filter(Boolean).join(', ') || 'Indisponibil'
+      for (const value of [visit.ip, location, pages, integer(visit.visits), exactDate(visit.lastVisit), visit.paidAt ? 'Da · ' + exactDate(visit.paidAt) : 'Nu']) {
+        const cell = document.createElement('td')
+        cell.textContent = value
+        row.append(cell)
+      }
+      visitorRows.append(row)
+    }
+  }
+}
+
 function render(data) {
   const { summary, days, daily } = data
   document.querySelector('#paid').textContent = integer(summary.paid)
@@ -60,6 +86,7 @@ function render(data) {
       rows.append(row)
     }
   }
+
 }
 
 async function load() {
@@ -68,11 +95,26 @@ async function load() {
   button.disabled = true
   document.querySelector('#error').hidden = true
   document.querySelector('#range').textContent = 'Se încarcă datele din Stripe…'
+  document.querySelector('#visitor-error').hidden = true
   try {
-    const response = await fetch('/admin/claude-analytics/data?days=' + encodeURIComponent(select.value), { cache: 'no-store' })
-    const data = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(data.error || 'Nu am putut încărca datele.')
-    render(data)
+    const [stripeResponse, visitorResponse] = await Promise.all([
+      fetch('/admin/claude-analytics/data?days=' + encodeURIComponent(select.value), { cache:'no-store' }),
+      fetch('/admin/claude-analytics/visitors', { cache:'no-store' }),
+    ])
+    const [data, visitorData] = await Promise.all([
+      stripeResponse.json().catch(() => ({})),
+      visitorResponse.json().catch(() => ({})),
+    ])
+    if (stripeResponse.ok) render(data)
+    else {
+      showError(data.error || 'Nu am putut încărca datele din Stripe.')
+      document.querySelector('#range').textContent = 'Datele din Stripe nu sunt disponibile.'
+    }
+    if (visitorResponse.ok) renderVisitors(visitorData.visitors)
+    else {
+      document.querySelector('#visitor-error').textContent = visitorData.error || 'Nu am putut încărca vizitele.'
+      document.querySelector('#visitor-error').hidden = false
+    }
   } catch (error) {
     showError(error.message || 'Nu am putut încărca datele.')
     document.querySelector('#range').textContent = 'Datele nu sunt disponibile.'
@@ -90,7 +132,7 @@ export function claudeAnalyticsPage() {
   return shell('Analytics · Curs Claude AI', `
     <main class="wrap analytics-page">
       <header class="analytics-head">
-        <div><p class="muted">Moldovan Lux · administrare</p><h1>Analytics · Curs Claude AI</h1><p class="muted">Vânzări și checkout-uri agregate din Stripe. Nu afișăm nume, adrese de e-mail sau identificatori de plată.</p></div>
+        <div><p class="muted">Moldovan Lux · administrare</p><h1>Analytics · Curs Claude AI</h1><p class="muted">Vânzări agregate din Stripe și vizite pe site. Tabelul adminului afișează IP-ul și secțiunile vizitate, cu locație aproximativă; înregistrările active expiră după 30 de zile. Nu afișăm nume, adrese de e-mail sau identificatori de plată.</p></div>
         <nav class="actions" aria-label="Administrare"><a class="btn" href="/admin">Înapoi la administrare</a><a class="btn" href="/admin/health">Starea serviciilor</a></nav>
       </header>
       <section class="controls" aria-label="Perioada raportului"><label for="days">Perioadă</label><select id="days"><option value="30">30 de zile</option><option value="90" selected>90 de zile</option><option value="365">365 de zile</option></select><button class="primary" id="refresh" type="button">Reîncarcă</button><span id="range" class="muted" aria-live="polite">Se încarcă…</span></section>
@@ -114,11 +156,17 @@ export function claudeAnalyticsPage() {
       <section class="card">
         <h2>Plăți zilnice, net după rambursări</h2>
         <div id="chart" class="chart" role="img" aria-label="Grafic cu vânzările zilnice"></div>
-        <p class="muted">Vizitele și activitatea lecțiilor nu sunt colectate de site; acest raport include numai datele de checkout din Stripe.</p>
+        <p class="muted">Plățile sunt citite din Stripe. Confirmările asociate IP-ului apar după activarea raportării.</p>
       </section>
       <section class="card">
         <h2>Zile cu activitate</h2>
         <div class="table-wrap"><table><thead><tr><th>Data</th><th>Checkout-uri</th><th>Plăți</th><th>Rambursări</th><th>Net</th></tr></thead><tbody id="daily-rows"></tbody></table></div>
+      </section>
+      <section class="card">
+        <h2>Vizite și înscrieri · ultimele 30 de zile</h2>
+        <p class="muted">Locația este aproximativă, obținută din baza GeoIP locală. Rândurile se grupează după IP; rețelele partajate pot include mai multe persoane. Înregistrările din baza activă se șterg după 30 de zile. Plățile istorice nu sunt asociate retroactiv.</p>
+        <p class="error" id="visitor-error" role="alert" hidden></p>
+        <div class="table-wrap"><table><thead><tr><th>IP</th><th>Locație aproximativă</th><th>Pagini accesate</th><th>Vizite</th><th>Ultima vizită</th><th>Plată confirmată</th></tr></thead><tbody id="visitor-rows"></tbody></table></div>
       </section>
     </main>
     <style>
@@ -141,11 +189,32 @@ export function claudeAnalyticsPage() {
       .day span { height:1rem; overflow:hidden; font-size:.55rem; color:var(--muted); white-space:nowrap; writing-mode:vertical-rl; }
       .table-wrap { overflow:auto }
       table { width:100%; border-collapse:collapse; font-size:.85rem }
-      th,td { text-align:left; padding:.55rem .65rem; border-bottom:1px solid var(--rule); white-space:nowrap }
+      th,td { text-align:left; padding:.55rem .65rem; border-bottom:1px solid var(--rule); white-space:nowrap; vertical-align:top }
+      #visitor-rows td:nth-child(3) { white-space:normal; min-width:13rem; max-width:24rem }
       th { color:var(--muted); font-size:.72rem }
       .error { padding:.8rem 1rem; border-radius:8px; color:var(--error-ink); background:var(--error-bg); border:1px solid var(--error-rule) }
       @media(max-width:600px) { body { padding:1rem .75rem 3rem } .analytics-head { display:block } .analytics-head .actions { margin-top:1rem } .funnel { grid-template-columns:repeat(2,minmax(0,1fr)) } }
     </style>
     <script src="/admin/claude-analytics.js" defer></script>
+  `)
+}
+
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char])
+const CHECK_LABELS = {
+  https_api:'Site și API', certificate:'Certificat HTTPS', local_backup:'Copie locală',
+  offsite_backup:'Copie externă', offsite_schedule:'Programare copie externă',
+  mail_queues:'Cozi de e-mail', disk:'Spațiu pe disc', course_geoip:'Bază locație GeoIP',
+}
+
+export function serviceStatusPage(report) {
+  const checks = Object.entries(report?.checks ?? {})
+  const rows = checks.map(([key, check]) => `<tr><th scope="row">${escapeHtml(CHECK_LABELS[key] ?? key)}</th><td><span class="status ${check?.ok ? 'ok' : 'bad'}">${check?.ok ? 'Funcționează' : 'Necesită atenție'}</span></td><td>${escapeHtml(check?.detail ?? 'Fără detalii')}</td></tr>`).join('')
+  const checkedAt = report?.checkedAt ? new Intl.DateTimeFormat('ro-RO', { dateStyle:'medium', timeStyle:'short', timeZone:'Europe/Bucharest' }).format(new Date(report.checkedAt)) : 'necunoscut'
+  return shell('Starea serviciilor', `
+    <main class="wrap health-page">
+      <header class="analytics-head"><div><p class="muted">Moldovan Lux · administrare</p><h1>Starea serviciilor</h1><p class="muted">Verificare automată · ultima actualizare ${escapeHtml(checkedAt)}</p></div><nav class="actions" aria-label="Administrare"><a class="btn" href="/admin">Înapoi la administrare</a><a class="btn" href="/admin/claude-analytics">Analytics Claude AI</a></nav></header>
+      <section class="card"><p><span class="status ${report?.ok ? 'ok' : 'bad'}">${report?.ok ? 'Toate verificările sunt bune' : 'Unele verificări necesită atenție'}</span></p><div class="table-wrap"><table><thead><tr><th>Serviciu</th><th>Stare</th><th>Detalii</th></tr></thead><tbody>${rows || '<tr><td colspan="3">Monitorul nu a furnizat verificări.</td></tr>'}</tbody></table></div></section>
+    </main>
+    <style>.health-page{max-width:76rem}.analytics-head{align-items:flex-start}.actions{display:flex;flex-wrap:wrap;gap:.6rem}.card{margin:1.25rem 0}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;padding:.7rem;border-bottom:1px solid var(--rule);vertical-align:top}th{width:16rem}.status{display:inline-block;padding:.3rem .6rem;border-radius:999px;font-weight:700;font-size:.8rem}.status.ok{color:#14532d;background:#dcfce7}.status.bad{color:#7f1d1d;background:#fee2e2}@media(max-width:600px){.health-page{padding:1rem .75rem 3rem}.analytics-head{display:block}.analytics-head .actions{margin-top:1rem}th{width:auto}}</style>
   `)
 }
