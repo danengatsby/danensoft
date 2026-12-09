@@ -120,6 +120,10 @@ GitHub Actions verifică instalarea, sintaxa JS, lint, tipuri, teste, build și 
 Dependabot verifică săptămânal npm și lunar acțiunile GitHub.
 Pentru dezvoltare, porniți API-ul separat cu o bază temporară și SMTP neconfigurat. Vite proxy direcționează /api, /admin și /cont către localhost:8091, fără a intercepta /contact.
 
+## Analytics Claude AI
+
+Raportul de vânzări agregate din Stripe este disponibil la `/admin/claude-analytics` atât pe `danenachesoft.space`, cât și pe `claude.danenachesoft.space`. Vhost-ul HTTPS al domeniului Claude proxy-uiește `/admin`, `/cont` și `/cont/` către API-ul de pe `127.0.0.1:8091`; astfel, autentificarea și sesiunea rămân pe domeniul accesat. API-ul permite pagina și datele numai administratorului `moldovanlux@gmail.com`, iar secretul Stripe rămâne între serviciile locale.
+
 ## Google Drive
 
 Folder privat al titularului: https://drive.google.com/drive/folders/1dP3WsOyIKCZ01WNeNT0CCDj_VEFSdkwH
