@@ -159,7 +159,7 @@ function notificationsPanel(row) {
   </section>`
 }
 
-export function messagesPage(rows, { insecure, mailConfigured = true } = {}) {
+export function messagesPage(rows, { insecure, mailConfigured = true, claudeAnalytics = false } = {}) {
   const unread = rows.filter((row) => !row.read_at).length
 
   const cards = rows
@@ -209,6 +209,7 @@ export function messagesPage(rows, { insecure, mailConfigured = true } = {}) {
         </div>
         <div style="display:flex;gap:.5rem">
           <a class="btn" href="/cont">Contul meu</a><a class="btn" href="/admin/health">Starea serviciilor</a>
+          ${claudeAnalytics ? '<a class="btn" href="/admin/claude-analytics">Analytics Claude AI</a>' : ''}
           <a class="btn" href="/admin/export.csv">Export CSV</a>
           <form class="inline" method="post" action="/admin/logout"><button type="submit">Ieși</button></form>
         </div>

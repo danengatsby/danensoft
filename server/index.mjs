@@ -9,6 +9,7 @@ import {
 import { contactEmailJobs, mailConfigured, sendMail } from './mail.mjs'
 import { createMailWorker } from './mail-worker.mjs'
 import { BUDGETS } from './budgets.mjs'
+import { claudeAnalyticsClient, claudeAnalyticsPage } from './claude-analytics-page.mjs'
 import {
   CSP,
   csv,
@@ -20,6 +21,7 @@ const HOST = process.env.HOST ?? '127.0.0.1'
 /** Setați DANEN_HTTPS=1 după activarea TLS: cookie-ul primește atunci și flagul Secure. */
 const HTTPS = process.env.DANEN_HTTPS === '1'
 const USER_COOKIE = 'danen_user'
+const CLAUDE_ANALYTICS_ADMIN = 'moldovanlux@gmail.com'
 const accountMailWorker = createMailWorker({ queue: accountMailQueue, sendMail, isConfigured: () => mailConfigured })
 const mailWorker = createMailWorker({ queue: mailQueue, sendMail, isConfigured: () => mailConfigured })
 
@@ -87,9 +89,10 @@ const html = (res, status, body, headers = {}) =>
     ...headers,
   })
 
-const json = (res, status, data) =>
+const json = (res, status, data, headers = {}) =>
   send(res, status, JSON.stringify(data), {
     'Content-Type': 'application/json; charset=utf-8',
+    ...headers,
   })
 
 const redirect = (res, location, headers = {}) => {
@@ -281,7 +284,8 @@ const server = createServer(async (req, res) => {
         // Autentificat, dar fără rolul necesar: îl trimitem în contul lui.
         // A-l trimite la autentificare ar produce o buclă.
         if (currentUser(req)) return redirect(res, '/cont')
-        return redirect(res, '/cont/autentificare?catre=/admin')
+        const next = path === '/admin/claude-analytics' ? path : '/admin'
+        return redirect(res, '/cont/autentificare?catre=' + encodeURIComponent(next))
       }
 
       if (path === '/admin/health' && req.method === 'GET') {
@@ -290,8 +294,50 @@ const server = createServer(async (req, res) => {
           return send(res, 200, JSON.stringify(report), { 'Content-Type':'application/json', 'Cache-Control':'no-store' })
         } catch { return json(res, 503, { status:'unknown' }) }
       }
+      if (path.startsWith('/admin/claude-analytics')) {
+        const user = currentUser(req)
+        if (user?.email?.toLowerCase() !== CLAUDE_ANALYTICS_ADMIN) return send(res, 403, 'Nu aveți dreptul.')
+        if (path === '/admin/claude-analytics' && req.method === 'GET') {
+          return html(res, 200, claudeAnalyticsPage(), {
+            'Cache-Control':'no-store',
+            'Content-Security-Policy':CSP.replace('script-src ', "script-src 'self' "),
+          })
+        }
+        if (path === '/admin/claude-analytics.js' && req.method === 'GET') {
+          return send(res, 200, claudeAnalyticsClient, {
+            'Content-Type':'application/javascript; charset=utf-8',
+            'Cache-Control':'no-store',
+            'X-Content-Type-Options':'nosniff',
+          })
+        }
+        if (path === '/admin/claude-analytics/data' && req.method === 'GET') {
+          const days = Number(url.searchParams.get('days') || 90)
+          if (![30, 90, 365].includes(days)) return json(res, 400, { error:'Perioadă invalidă.' })
+          const secret = process.env.CLAUDE_ANALYTICS_SHARED_SECRET || ''
+          if (secret.length < 48) return json(res, 503, { error:'Analytics nu este configurat.' })
+          try {
+            const response = await fetch(`http://127.0.0.1:3420/api/manual/analytics?days=${days}`, {
+              headers:{ 'x-analytics-secret':secret },
+              cache:'no-store',
+              signal:AbortSignal.timeout(25000),
+            })
+            const data = await response.json().catch(() => null)
+            if (!response.ok || !data) return json(res, 502, { error:'Nu am putut citi datele din Stripe.' })
+            return json(res, 200, data, { 'Cache-Control':'private, no-store' })
+          } catch (error) {
+            console.error('[danen-api] claude analytics:', error.message)
+            return json(res, 502, { error:'Nu am putut citi datele din Stripe.' })
+          }
+        }
+        return send(res, 404, 'Nu există.')
+      }
       if (path === '/admin' && req.method === 'GET') {
-        return html(res, 200, messagesPage(messages.list(), { insecure: !HTTPS, mailConfigured }), {
+        const user = currentUser(req)
+        return html(res, 200, messagesPage(messages.list(), {
+          insecure: !HTTPS,
+          mailConfigured,
+          claudeAnalytics:user?.email?.toLowerCase() === CLAUDE_ANALYTICS_ADMIN,
+        }), {
           'Cache-Control': 'no-store',
         })
       }

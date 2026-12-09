@@ -32,6 +32,12 @@ Migrările distructive necesită separat o procedură de migrare și restaurare 
 Nu schimbați un release după publicare și nu ștergeți shared-assets folosite de pagini deja deschise.
 Backupul inițial al codului/configurației de instalare este în /var/backups/danen-deploy, accesibil doar root.
 
+## Analytics pentru cursul Claude
+
+Pagina `/admin/claude-analytics` folosește sesiunea de administrator existentă și verifică suplimentar adresa `moldovanlux@gmail.com`. Datele sunt agregate din Stripe și nu includ nume, adrese de e-mail sau identificatori de plată.
+
+Endpointul intern Stripe al serviciului `agent-plata` și API-ul Danensoft folosesc aceeași variabilă `CLAUDE_ANALYTICS_SHARED_SECRET`. Secretul se generează aleatoriu și se păstrează doar în `/var/www/agent-plata/.env` și `/etc/danen/api.env`; nu se adaugă în repository. Endpointul Stripe ascultă numai pe loopback și verifică antetul secret. Reporniți ambele servicii când rotiți valoarea.
+
 ## Conturi
 
 /cont/autentificare și ?lang=en oferă RO/EN.
