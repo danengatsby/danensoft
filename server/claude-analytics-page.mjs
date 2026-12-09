@@ -17,7 +17,7 @@ function renderVisitors(visitors = []) {
     const row = document.createElement('tr')
     const cell = document.createElement('td')
     cell.colSpan = 6
-    cell.textContent = 'Vizitele vor apărea aici după activarea raportării.'
+    cell.textContent = 'Raportarea este activă, dar încă nu s-au înregistrat vizite pe paginile cursului. Pagina de administrare nu este contorizată.'
     row.append(cell)
     visitorRows.append(row)
   } else {
