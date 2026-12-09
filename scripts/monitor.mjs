@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readFile, writeFile, rename, readdir, stat } from 'node:fs/promises'
+import { copyFile, readFile, writeFile, rename, readdir, stat, chmod } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { X509Certificate } from 'node:crypto'
@@ -61,6 +61,21 @@ await check('mail_queues', async () => {
 })
 // Baza, copiile locale și jurnalele; alertă sub 10% sau sub 2 GB liberi.
 await check('disk', () => diskSpace(['/', '/var/lib/danen', '/var/backups/danen', '/var/log']))
+await check('course_geoip', async () => {
+  const source = '/var/lib/poetio/geoip/city.mmdb'
+  const target = '/var/lib/danen/geoip/city.mmdb'
+  const sourceStat = await stat(source)
+  let targetStat
+  try { targetStat = await stat(target) } catch { /* Copy the first database. */ }
+  if (!targetStat || sourceStat.mtimeMs > targetStat.mtimeMs + 1000 || sourceStat.size !== targetStat.size) {
+    const temporary = target + '.tmp'
+    await copyFile(source, temporary)
+    await chmod(temporary, 0o640)
+    execFileSync('chown', ['root:danen', temporary])
+    await rename(temporary, target)
+  }
+  return 'Baza locală · ' + new Date(sourceStat.mtimeMs).toISOString().slice(0, 10)
+})
 const report = { checkedAt:new Date(now).toISOString(), ok:Object.values(checks).every(item => item.ok), checks }
 let previous = {}
 try { previous = JSON.parse(await readFile(join(directory, 'status.json'),'utf8')) } catch { /* First run. */ }
