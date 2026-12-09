@@ -92,6 +92,66 @@ db.exec("DELETE FROM sessions WHERE length(token) <> 64 OR token GLOB '*[^0-9a-f
 db.exec('CREATE INDEX IF NOT EXISTS idx_messages_created ON messages (created_at DESC)')
 db.exec('CREATE INDEX IF NOT EXISTS idx_messages_user ON messages (user_id)')
 
+// Telemetria proprie pentru raportul privat al cursului Claude. IP-urile sunt
+// eliminate la citire după 30 de zile; nu stocăm agentul de utilizator sau URL-uri.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS claude_site_visits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ip TEXT NOT NULL,
+    route TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_claude_site_visits_created ON claude_site_visits(created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_claude_site_visits_ip_created ON claude_site_visits(ip, created_at DESC);
+  CREATE TABLE IF NOT EXISTS claude_site_payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ip TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_claude_site_payments_created ON claude_site_payments(created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_claude_site_payments_ip_created ON claude_site_payments(ip, created_at DESC);
+`)
+
+const insertClaudeVisit = db.prepare('INSERT INTO claude_site_visits (ip, route, created_at) VALUES (?, ?, ?)')
+const insertClaudePayment = db.prepare('INSERT INTO claude_site_payments (ip, created_at) VALUES (?, ?)')
+const deleteOldClaudeAnalytics = db.prepare('DELETE FROM claude_site_visits WHERE created_at < ?')
+const deleteOldClaudePayments = db.prepare('DELETE FROM claude_site_payments WHERE created_at < ?')
+const listClaudeVisits = db.prepare('SELECT ip, route, created_at FROM claude_site_visits WHERE created_at >= ? ORDER BY created_at DESC LIMIT 5000')
+const listClaudePayments = db.prepare('SELECT ip, created_at FROM claude_site_payments WHERE created_at >= ? ORDER BY created_at DESC LIMIT 1000')
+
+export const claudeSiteAnalytics = {
+  recordVisit(ip, route, at = new Date()) {
+    insertClaudeVisit.run(ip, route, at.toISOString())
+  },
+  recordPayment(ip, at = new Date()) {
+    insertClaudePayment.run(ip, at.toISOString())
+  },
+  visitors(now = new Date()) {
+    const cutoff = new Date(now.getTime() - 30 * 86400_000).toISOString()
+    deleteOldClaudeAnalytics.run(cutoff)
+    deleteOldClaudePayments.run(cutoff)
+    const grouped = new Map()
+    for (const row of listClaudeVisits.all(cutoff)) {
+      let item = grouped.get(row.ip)
+      if (!item) {
+        item = { ip:row.ip, visits:0, lastVisit:row.created_at, pages:[], pageSet:new Set(), paidAt:null }
+        grouped.set(row.ip, item)
+      }
+      item.visits++
+      if (!item.pageSet.has(row.route)) {
+        item.pageSet.add(row.route)
+        item.pages.push(row.route)
+      }
+    }
+    for (const row of listClaudePayments.all(cutoff)) {
+      const item = grouped.get(row.ip)
+      if (item && !item.paidAt) item.paidAt = row.created_at
+    }
+    return [...grouped.values()].sort((a, b) => b.lastVisit.localeCompare(a.lastVisit)).slice(0, 250)
+      .map(({ pageSet, ...item }) => item)
+  },
+}
+
 export const STATUSES = ['primit', 'în lucru', 'ofertat', 'închis']
 export const mailQueue = createMailQueue(db)
 export const accountMailQueue = createMailQueue(db, { account: true })

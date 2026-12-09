@@ -16,5 +16,5 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=/var/lib/danen-monitor
+ReadWritePaths=/var/lib/danen-monitor /var/lib/danen/geoip
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

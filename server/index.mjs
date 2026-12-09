@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises'
+import { timingSafeEqual } from 'node:crypto'
+import { isIP } from 'node:net'
 import { accountRoutes } from './account-routes.mjs'
 import { createServer } from 'node:http'
-import { db, accountMailQueue, mailQueue, messages, sessions, users, STATUSES } from './db.mjs'
+import { db, accountMailQueue, claudeSiteAnalytics, mailQueue, messages, sessions, users, STATUSES } from './db.mjs'
 import {
   createRateLimiter,
   newSessionToken,
@@ -9,7 +11,8 @@ import {
 import { contactEmailJobs, mailConfigured, sendMail } from './mail.mjs'
 import { createMailWorker } from './mail-worker.mjs'
 import { BUDGETS } from './budgets.mjs'
-import { claudeAnalyticsClient, claudeAnalyticsPage } from './claude-analytics-page.mjs'
+import { claudeAnalyticsClient, claudeAnalyticsPage, serviceStatusPage } from './claude-analytics-page.mjs'
+import { openGeoIp } from './geoip.mjs'
 import {
   CSP,
   csv,
@@ -22,6 +25,8 @@ const HOST = process.env.HOST ?? '127.0.0.1'
 const HTTPS = process.env.DANEN_HTTPS === '1'
 const USER_COOKIE = 'danen_user'
 const CLAUDE_ANALYTICS_ADMIN = 'moldovanlux@gmail.com'
+const claudeGeoIp = openGeoIp(process.env.CLAUDE_GEOIP_DB ?? '/var/lib/danen/geoip/city.mmdb')
+const claudeVisitLimit = createRateLimiter({ max:120, windowMs:5 * 60_000 })
 const accountMailWorker = createMailWorker({ queue: accountMailQueue, sendMail, isConfigured: () => mailConfigured })
 const mailWorker = createMailWorker({ queue: mailQueue, sendMail, isConfigured: () => mailConfigured })
 
@@ -271,6 +276,35 @@ const server = createServer(async (req, res) => {
       return json(res, 201, { ok: true })
     }
 
+    if (path === '/analytics/visit' && req.method === 'POST') {
+      res.setHeader('Cache-Control', 'no-store')
+      if (!sameOrigin(req)) return send(res, 403, 'Origine respinsă.')
+      if (!claudeVisitLimit(ip)) return send(res, 429, 'Prea multe cereri.')
+      let payload
+      try { payload = JSON.parse(await readBody(req, 2048)) } catch { return send(res, 400, 'Corp invalid.') }
+      const route = typeof payload?.route === 'string' ? payload.route : ''
+      if (!/^(start|ghid|manual|inscriere|skilluri|glosar|ajutor|test|diploma|m[1-7]|lectie-[1-9][0-9]{0,2})$/.test(route) || isIP(ip) === 0) {
+        return send(res, 400, 'Vizită invalidă.')
+      }
+      claudeSiteAnalytics.recordVisit(ip, route)
+      return send(res, 204, '')
+    }
+
+    if (path === '/internal/claude-analytics/payment' && req.method === 'POST') {
+      res.setHeader('Cache-Control', 'no-store')
+      const local = req.socket.remoteAddress === '127.0.0.1' || req.socket.remoteAddress === '::ffff:127.0.0.1'
+      const supplied = Buffer.from(String(req.headers['x-analytics-secret'] ?? ''))
+      const expected = Buffer.from(process.env.CLAUDE_ANALYTICS_SHARED_SECRET ?? '')
+      if (!local || expected.length < 48 || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+        return send(res, 403, 'Interzis.')
+      }
+      let payload
+      try { payload = JSON.parse(await readBody(req, 1024)) } catch { return send(res, 400, 'Corp invalid.') }
+      if (typeof payload?.ip !== 'string' || isIP(payload.ip) === 0) return send(res, 400, 'IP invalid.')
+      claudeSiteAnalytics.recordPayment(payload.ip)
+      return send(res, 204, '')
+    }
+
     // ── Administrare (necesită un cont cu rol de administrator) ──────────────
     if (path === '/admin/logout' && req.method === 'POST') {
       if (!sameOrigin(req)) return send(res, 403, 'Origine respinsă.')
@@ -291,8 +325,8 @@ const server = createServer(async (req, res) => {
       if (path === '/admin/health' && req.method === 'GET') {
         try {
           const report = JSON.parse(await readFile('/var/lib/danen-monitor/status.json', 'utf8'))
-          return send(res, 200, JSON.stringify(report), { 'Content-Type':'application/json', 'Cache-Control':'no-store' })
-        } catch { return json(res, 503, { status:'unknown' }) }
+          return html(res, 200, serviceStatusPage(report), { 'Cache-Control':'no-store' })
+        } catch { return html(res, 503, serviceStatusPage({ ok:false, checks:{}, checkedAt:null }), { 'Cache-Control':'no-store' }) }
       }
       if (path.startsWith('/admin/claude-analytics')) {
         const user = currentUser(req)
@@ -309,6 +343,13 @@ const server = createServer(async (req, res) => {
             'Cache-Control':'no-store',
             'X-Content-Type-Options':'nosniff',
           })
+        }
+        if (path === '/admin/claude-analytics/visitors' && req.method === 'GET') {
+          const visitors = claudeSiteAnalytics.visitors().map(visit => ({
+            ...visit,
+            ...((claudeGeoIp.lookup(visit.ip)) ?? {}),
+          }))
+          return json(res, 200, { visitors }, { 'Cache-Control':'private, no-store' })
         }
         if (path === '/admin/claude-analytics/data' && req.method === 'GET') {
           const days = Number(url.searchParams.get('days') || 90)

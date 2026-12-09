@@ -102,7 +102,7 @@ Migrarea datelor de pe vechiul server rămâne dependentă de acces și de exist
 danen-monitor.timer verifică la fiecare 5 minute HTTPS/API, expirarea certificatului, vechimea backupurilor, cozile de e-mail și spațiul liber pe disc pentru /, /var/lib/danen, /var/backups/danen și /var/log (alertă sub 10% sau sub 2 GB).
 Monitorul rulează din /var/www/danensoft, nu dintr-un release: o modificare a scripts/monitor.mjs este activă de la următoarea rulare, fără deploy.
 Alertele și revenirea sunt trimise la MAIL_TO; un incident neschimbat este repetat cel mult o dată pe zi.
-Raport: /var/lib/danen-monitor/status.json, vizibil administratorului și la /admin/health.
+Raport: /var/lib/danen-monitor/status.json, vizibil administratorului și randat la /admin/health.
 Pentru backupul extern, monitorul cere o copie verificată mai nouă de 36 de ore și timerul corespunzător activ (danen-backup-drive.timer pentru Google Drive).
 Workflow-ul GitHub Production availability verifică suplimentar site-ul și API-ul din afara serverului la fiecare 15 minute. Eșecurile apar în GitHub Actions; notificările depind de preferințele GitHub ale titularului. Execuțiile programate pot fi întârziate de GitHub, iar într-un repository public fără activitate pot fi dezactivate după 60 de zile. Verificați periodic starea workflow-ului.
 Pentru diagnostic:
@@ -122,7 +122,11 @@ Pentru dezvoltare, porniți API-ul separat cu o bază temporară și SMTP neconf
 
 ## Analytics Claude AI
 
-Raportul de vânzări agregate din Stripe este disponibil la `/admin/claude-analytics` atât pe `danenachesoft.space`, cât și pe `claude.danenachesoft.space`. Vhost-ul HTTPS al domeniului Claude proxy-uiește `/admin`, `/cont` și `/cont/` către API-ul de pe `127.0.0.1:8091`; astfel, autentificarea și sesiunea rămân pe domeniul accesat. API-ul permite pagina și datele numai administratorului `moldovanlux@gmail.com`, iar secretul Stripe rămâne între serviciile locale.
+Analytics este disponibil la `/admin/claude-analytics` pe `claude.danenachesoft.space`. Vhost-ul proxy-uiește administrarea, autentificarea și raportarea vizitelor către API-ul local. Pagina și datele sunt permise numai administratorului `moldovanlux@gmail.com`.
+
+Site-ul trimite ruta hash permisă la `/analytics/visit`; API-ul înregistrează IP-ul și secțiunea, fără query string sau agent de utilizator. Din serviciul Stripe se înregistrează IP-ul numai după ce Stripe confirmă plata cursului. Rândurile se grupează după IP și se șterg din baza activă după 30 de zile; rețelele partajate pot reprezenta mai multe persoane. Nu se asociază plățile istorice cu IP-uri.
+
+Locația aproximativă se citește local din `/var/lib/danen/geoip/city.mmdb`, copiată de monitor din baza GeoIP locală când aceasta se actualizează. IP-urile vizitatorilor nu sunt trimise unui serviciu de geolocație extern. Proxy-ul de vizite și fișierul tracker sunt configurate în `deploy/nginx-claude-admin-proxy.conf.example`.
 
 ## Google Drive
 
