@@ -132,7 +132,7 @@ export function claudeAnalyticsPage() {
   return shell('Analytics · Curs Claude AI', `
     <main class="wrap analytics-page">
       <header class="analytics-head">
-        <div><p class="muted">Moldovan Lux · administrare</p><h1>Analytics · Curs Claude AI</h1><p class="muted">Vânzări agregate din Stripe și vizite pe site. Tabelul adminului afișează IP-ul și secțiunile vizitate, cu locație aproximativă; înregistrările active expiră după 30 de zile. Nu afișăm nume, adrese de e-mail sau identificatori de plată.</p></div>
+        <div><p class="muted">Moldovan Lux · administrare</p><h1>Analytics · <a href="https://claude.danenachesoft.space/">Curs Claude AI</a></h1><p class="muted">Vânzări agregate din Stripe și vizite pe site. Tabelul adminului afișează IP-ul și secțiunile vizitate, cu locație aproximativă; înregistrările active expiră după 30 de zile. Nu afișăm nume, adrese de e-mail sau identificatori de plată.</p></div>
         <nav class="actions" aria-label="Administrare"><a class="btn" href="/admin">Înapoi la administrare</a><a class="btn" href="/admin/health">Starea serviciilor</a></nav>
       </header>
       <section class="controls" aria-label="Perioada raportului"><label for="days">Perioadă</label><select id="days"><option value="30">30 de zile</option><option value="90" selected>90 de zile</option><option value="365">365 de zile</option></select><button class="primary" id="refresh" type="button">Reîncarcă</button><span id="range" class="muted" aria-live="polite">Se încarcă…</span></section>
@@ -173,6 +173,8 @@ export function claudeAnalyticsPage() {
       .analytics-page { max-width:76rem }
       .analytics-head { align-items:flex-start }
       .analytics-head h1 { margin:.25rem 0 .4rem }
+      .analytics-head h1 a { color:inherit; text-decoration:none }
+      .analytics-head h1 a:hover,.analytics-head h1 a:focus-visible { text-decoration:underline }
       .analytics-head .muted { max-width:48rem }
       .actions,.controls { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem }
       .controls { margin:1.5rem 0 }
