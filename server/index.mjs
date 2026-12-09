@@ -331,6 +331,9 @@ const server = createServer(async (req, res) => {
       if (path.startsWith('/admin/claude-analytics')) {
         const user = currentUser(req)
         if (user?.email?.toLowerCase() !== CLAUDE_ANALYTICS_ADMIN) return send(res, 403, 'Nu aveți dreptul.')
+        if (path === '/admin/claude-analytics/link-state' && req.method === 'GET') {
+          return json(res, 200, { enabled:true }, { 'Cache-Control':'private, no-store' })
+        }
         if (path === '/admin/claude-analytics' && req.method === 'GET') {
           return html(res, 200, claudeAnalyticsPage(), {
             'Cache-Control':'no-store',
