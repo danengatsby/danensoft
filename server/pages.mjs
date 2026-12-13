@@ -2,7 +2,8 @@
 
 import { createHash } from 'node:crypto'
 import { STATUSES } from './db.mjs'
-import { budgetLabel } from './budgets.mjs'
+import { messageQuery } from './message-browser.mjs'
+import { BUDGETS, budgetLabel } from './budgets.mjs'
 
 export function escapeHtml(value) {
   return String(value ?? '')
@@ -61,6 +62,16 @@ const STYLE = `
   .body { white-space:pre-wrap; overflow-wrap:anywhere; padding:.9rem 1rem; border-radius:8px;
     background:var(--paper); border:1px solid var(--rule) }
   .actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.9rem }
+  .filters { display:flex; flex-wrap:wrap; gap:.75rem; align-items:flex-end; padding:1rem;
+    margin-bottom:1rem; background:var(--raised); border:1px solid var(--rule); border-radius:12px }
+  .filters label { flex:1 1 8rem; min-width:0; margin:0 }
+  .filters .search { flex:3 1 18rem }
+  .filters input, .filters select { display:block; width:100%; margin-top:.3rem; height:2.6rem; padding:.45rem }
+  .filters input::placeholder { font-weight:400; color:var(--muted) }
+  .filters .actions { margin:0 }
+  .filters .actions > * { height:2.6rem }
+  .pager { display:flex; gap:.65rem; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-block:1rem }
+  .pager .actions { margin:0 }
   .mail-status { margin-top:1rem; padding-top:.8rem; border-top:1px solid var(--rule) }
   .mail-status h3 { font-size:.85rem; margin-bottom:.4rem }
   .mail-status ul { padding-left:1.2rem; overflow-wrap:anywhere }
@@ -146,7 +157,7 @@ function notificationStatus(job) {
     : 'În așteptare'
 }
 
-function notificationsPanel(row) {
+function notificationsPanel(row, query) {
   const jobs = row.notifications ?? []
   if (!jobs.length) return '<p class="muted mail-status">Notificări e-mail: fără istoric de livrare pentru acest mesaj.</p>'
   return `<section class="mail-status" aria-label="Notificări pentru mesajul ${row.id}">
@@ -154,13 +165,49 @@ function notificationsPanel(row) {
     <ul class="muted">${jobs.map((job) => `<li><strong>${job.kind === 'admin' ? 'Administrator' : 'Confirmare vizitator'}</strong>:
       ${escapeHtml(notificationStatus(job))}
       ${job.last_error ? `<br>${escapeHtml(job.last_error)}` : ''}</li>`).join('')}</ul>
-    ${jobs.some((job) => job.status === 'failed') ? `<form method="post" action="/admin/messages/${row.id}/retry-mail" style="margin-top:.7rem">
+    ${jobs.some((job) => job.status === 'failed') ? `<form method="post" action="/admin/messages/${row.id}/retry-mail${query}" style="margin-top:.7rem">
       <button type="submit">Reîncearcă notificările eșuate</button></form>` : ''}
   </section>`
 }
 
-export function messagesPage(rows, { insecure, mailConfigured = true, claudeAnalytics = false } = {}) {
-  const unread = rows.filter((row) => !row.read_at).length
+function filterBar(filters) {
+  const option = (value, label, selected) =>
+    `<option value="${escapeHtml(value)}"${value === selected ? ' selected' : ''}>${escapeHtml(label)}</option>`
+  return `<form class="filters" role="search" method="get" action="/admin">
+    <label class="search">Caută în mesaje
+      <input type="search" name="q" maxlength="160" placeholder="Nume, e-mail, firmă sau text" value="${escapeHtml(filters.q)}"></label>
+    <label>Stare<select name="status"><option value="">Toate</option>
+      ${STATUSES.map(value => option(value, value, filters.status)).join('')}</select></label>
+    <label>Citire<select name="read"><option value="">Toate</option>
+      ${option('unread', 'Necitite', filters.read)}${option('read', 'Citite', filters.read)}</select></label>
+    <label>Buget<select name="budget"><option value="">Toate</option>
+      ${BUDGETS.map(item => option(item.value, item.label, filters.budget)).join('')}</select></label>
+    <div class="actions"><button class="primary" type="submit">Aplică</button><a class="btn" href="/admin">Resetează</a></div>
+  </form>`
+}
+
+function pagination({ filters, pages, offset, total, rows }) {
+  if (pages <= 1) return ''
+  const link = (page, label) => `<a class="btn" href="/admin${escapeHtml(messageQuery(filters, page))}">${label}</a>`
+  const { page } = filters
+  return `<nav class="pager" aria-label="Paginarea mesajelor">
+    <span>${offset + 1}–${offset + rows.length} din ${total} · Pagina ${page} din ${pages}</span>
+    <div class="actions">
+      ${page > 2 ? link(1, 'Prima') : ''}
+      ${page > 1 ? link(page - 1, 'Înapoi') : ''}
+      ${page < pages ? link(page + 1, 'Înainte') : ''}
+      ${page < pages - 1 ? link(pages, 'Ultima') : ''}
+    </div>
+  </nav>`
+}
+
+export function messagesPage(rows, { insecure, mailConfigured = true, claudeAnalytics = false, listing } = {}) {
+  const { total, unread, filters } = listing ?? {
+    total: rows.length, unread: rows.filter(row => !row.read_at).length, filters: {},
+  }
+  const query = escapeHtml(messageQuery(filters))
+  const filtered = Boolean(messageQuery(filters, 1))
+  const pager = listing ? pagination(listing) : ''
 
   const cards = rows
     .map(
@@ -178,20 +225,20 @@ export function messagesPage(rows, { insecure, mailConfigured = true, claudeAnal
           ${row.read_at ? '<span class="muted">citit</span>' : '<span class="muted"><strong>necitit</strong></span>'}
         </div>
         <div class="body">${escapeHtml(row.message)}</div>
-        ${notificationsPanel(row)}
+        ${notificationsPanel(row, query)}
         <div class="actions">
           ${
             row.read_at
               ? ''
-              : `<form class="inline" method="post" action="/admin/messages/${row.id}/read">
+              : `<form class="inline" method="post" action="/admin/messages/${row.id}/read${query}">
                    <button type="submit">Marchează citit</button></form>`
           }
-          <form class="inline" method="post" action="/admin/messages/${row.id}/status">
+          <form class="inline" method="post" action="/admin/messages/${row.id}/status${query}">
             <select name="status" aria-label="Stare pentru mesajul ${row.id}">
               ${STATUSES.map((value) => `<option value="${value}"${(row.status ?? 'primit') === value ? ' selected' : ''}>${value}</option>`).join('')}
             </select>
             <button type="submit">Salvează starea</button></form>
-          <form class="inline" method="post" action="/admin/messages/${row.id}/delete"
+          <form class="inline" method="post" action="/admin/messages/${row.id}/delete${query}"
                 data-confirm="Ștergeți definitiv mesajul #${row.id}?">
             <button class="danger" type="submit">Șterge</button></form>
         </div>
@@ -205,24 +252,27 @@ export function messagesPage(rows, { insecure, mailConfigured = true, claudeAnal
       <header>
         <div>
           <h1>Mesaje din formularul de contact</h1>
-          <p class="muted">${rows.length} în total · ${unread} necitite</p>
+          <p class="muted">${total} ${filtered ? 'după filtrare' : 'în total'} · ${unread} necitite</p>
         </div>
-        <div style="display:flex;gap:.5rem">
+        <div class="actions">
           <a class="btn" href="/cont">Contul meu</a><a class="btn" href="/admin/health">Starea serviciilor</a>
           ${claudeAnalytics ? '<a class="btn" href="/admin/claude-analytics">Analytics Claude AI</a>' : ''}
-          <a class="btn" href="/admin/export.csv">Export CSV</a>
+          <a class="btn" href="/admin/export.csv">Export CSV complet</a>
           <form class="inline" method="post" action="/admin/logout"><button type="submit">Ieși</button></form>
         </div>
       </header>
       ${insecure ? '<p class="warn"><strong>Conexiune necriptată.</strong> Datele de pe această pagină circulă în clar. Activați HTTPS pentru acces din afara serverului.</p>' : ''}
       ${!mailConfigured ? '<p class="warn"><strong>SMTP neconfigurat.</strong> Notificările sunt păstrate în coadă. Expedierea începe după configurarea SMTP și repornirea serviciului.</p>' : ''}
       <p class="muted" style="margin-bottom:1rem">Starea „Acceptat de SMTP” confirmă predarea către serverul de e-mail, nu sosirea în Inbox. Fiecare notificare are maximum 6 încercări automate de expediere.</p>
-      ${rows.length ? cards : '<p class="empty">Niciun mesaj primit încă.</p>'}
+      ${filterBar(filters)}
+      ${pager}
+      ${rows.length ? cards : `<p class="empty">${filtered ? 'Niciun mesaj nu corespunde filtrelor.' : 'Niciun mesaj primit încă.'}</p>`}
+      ${pager}
     </div>`,
   )
 }
 
-export function csv(rows) {
+export function csv(rows, includeHeader = true) {
   /**
    * Ghilimelele se dublează, iar celulele care încep cu `= + - @` (sau cu tab /
    * retur de car, pe care Excel le ignoră înainte de a citi formula) primesc un
@@ -250,5 +300,6 @@ export function csv(rows) {
       .map(cell)
       .join(','),
   )
-  return `﻿${header.map(cell).join(',')}\n${lines.join('\n')}\n`
+  const prefix = includeHeader ? `\uFEFF${header.map(cell).join(',')}\n` : ''
+  return prefix + (lines.length ? lines.join('\n') + '\n' : '')
 }

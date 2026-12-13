@@ -1,12 +1,15 @@
 import { useLanguage } from '../hooks/useLanguage'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
+import type { ContactDraft } from '../lib/contact'
 import Header from './Header'
 import Footer from './Footer'
 
 export default function Layout() {
   const { t } = useLanguage()
   const { pathname, hash } = useLocation()
+  // Ciorna rămâne doar în memoria filei, inclusiv la consultarea notei de confidențialitate.
+  const contactDraft = useState<ContactDraft>()
   const mainRef = useRef<HTMLElement>(null)
   const isFirstRender = useRef(true)
 
@@ -31,7 +34,7 @@ export default function Layout() {
       <a className="skip-link" href="#continut">{t("Sari la conținut")}</a>
       <Header />
       <main id="continut" ref={mainRef} tabIndex={-1}>
-        <Outlet />
+        <Outlet context={contactDraft} />
       </main>
       <Footer />
     </div>

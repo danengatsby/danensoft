@@ -2,6 +2,9 @@ import { readFile } from 'node:fs/promises'
 import { timingSafeEqual } from 'node:crypto'
 import { isIP } from 'node:net'
 import { accountRoutes } from './account-routes.mjs'
+import { pipeline } from 'node:stream/promises'
+import { setImmediate } from 'node:timers/promises'
+import { browseMessages, exportBatches, messageFilters, messageQuery } from './message-browser.mjs'
 import { createServer } from 'node:http'
 import { db, accountMailQueue, claudeSiteAnalytics, mailQueue, messages, sessions, users, STATUSES } from './db.mjs'
 import {
@@ -208,9 +211,18 @@ function validate(payload) {
   return { values, errors }
 }
 
+async function* exportCsv() {
+  yield csv([])
+  for (const batch of exportBatches()) {
+    yield csv(batch, false)
+    await setImmediate()
+  }
+}
+
 const server = createServer(async (req, res) => {
   // ServerResponse already suppresses the body for an original HEAD request.
-  if (req.method === 'HEAD') req.method = 'GET'
+  const head = req.method === 'HEAD'
+  if (head) req.method = 'GET'
   try {
     let url
     try {
@@ -248,7 +260,7 @@ const server = createServer(async (req, res) => {
         return json(res, 400, { error: 'Corp invalid.' })
       }
 
-      const invalidTypes = ['name', 'email', 'organisation', 'topic', 'budget', 'message', 'website']
+      const invalidTypes = ['name', 'email', 'organisation', 'topic', 'budget', 'message', 'website', 'language', 'requestId']
         .filter((field) => payload[field] !== undefined && typeof payload[field] !== 'string')
       if (invalidTypes.length) {
         return json(res, 422, { error: 'Câmpurile trebuie să conțină text.', fields: invalidTypes })
@@ -258,6 +270,8 @@ const server = createServer(async (req, res) => {
       if (clean(payload.website, 10)) return json(res, 200, { ok: true })
 
       const { values, errors } = validate(payload)
+      if (payload.requestId !== undefined && !/^[0-9a-f]{32}$/.test(payload.requestId)) errors.push('requestId')
+      if (payload.language !== undefined && !['ro', 'en'].includes(payload.language)) errors.push('language')
       if (errors.length) {
         return json(res, 422, {
           error: values.message.length > MESSAGE_MAX_LENGTH
@@ -268,8 +282,10 @@ const server = createServer(async (req, res) => {
       }
 
       const account = currentUser(req)
-      messages.addWithNotifications(values, account?.id ?? null,
-        contactEmailJobs(values, { fromAccount: account?.email }))
+      const result = messages.addWithNotifications({ ...values, requestId: payload.requestId }, account?.id ?? null,
+        contactEmailJobs(values, { fromAccount: account?.email, language: payload.language }))
+      if (result.conflict) return json(res, 409, { error: 'Identificatorul aparține altei cereri.' })
+      if (result.duplicate) return json(res, 200, { ok: true })
       // Mesajul și cele două notificări sunt deja persistate înainte de răspuns.
       mailWorker.wake()
 
@@ -377,7 +393,9 @@ const server = createServer(async (req, res) => {
       }
       if (path === '/admin' && req.method === 'GET') {
         const user = currentUser(req)
-        return html(res, 200, messagesPage(messages.list(), {
+        const listing = browseMessages(url.searchParams)
+        return html(res, 200, messagesPage(listing.rows, {
+          listing,
           insecure: !HTTPS,
           mailConfigured,
           claudeAnalytics:user?.email?.toLowerCase() === CLAUDE_ANALYTICS_ADMIN,
@@ -387,11 +405,16 @@ const server = createServer(async (req, res) => {
       }
 
       if (path === '/admin/export.csv' && req.method === 'GET') {
-        return send(res, 200, csv(messages.list(5000)), {
+        res.writeHead(200, {
+          'X-Content-Type-Options': 'nosniff',
+          'Referrer-Policy': 'same-origin',
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': 'attachment; filename="mesaje.csv"',
           'Cache-Control': 'no-store',
         })
+        if (head) return res.end()
+        await pipeline(exportCsv(), res)
+        return
       }
 
       const action = path.match(/^\/admin\/messages\/(\d+)\/(read|delete|status|retry-mail)$/)
@@ -409,7 +432,7 @@ const server = createServer(async (req, res) => {
           const status = new URLSearchParams(await readBody(req)).get('status')
           if (STATUSES.includes(status)) messages.setStatus(id, status)
         }
-        return redirect(res, '/admin')
+        return redirect(res, '/admin' + messageQuery(messageFilters(url.searchParams)))
       }
     }
 
@@ -423,6 +446,10 @@ const server = createServer(async (req, res) => {
       // Restul corpului nu ne interesează; închidem după ce pleacă răspunsul.
       res.on('finish', () => req.destroy())
       return
+    }
+    if (res.headersSent) {
+      if (error.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('[danen-api]', error)
+      return res.destroy()
     }
     console.error('[danen-api]', error)
     return send(res, 500, 'Eroare internă.')

@@ -417,3 +417,73 @@ it('HEAD has the same account and health status/headers as GET without a body', 
     expect(await head.text()).toBe('')
   }
 })
+
+it('deduplică atomic retrimiterile inclusiv pentru confirmări EN și respinge refolosirea cheii cu alt mesaj', async () => {
+  const payload = {
+    requestId: '0123456789abcdef'.repeat(2), language: 'en', name: 'Test',
+    email: 'retry@example.invalid', message: 'A new request for an integration project.',
+  }
+  const send = changes => api('/api/contact', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...payload, ...changes }),
+  })
+  const results = await Promise.all([send(), send()])
+  expect(results.map(r => r.status).sort()).toEqual([200, 201])
+  for (const result of results) expect(await result.json()).toEqual({ ok: true })
+  expect((await send({ message: 'Un alt mesaj cu același identificator.' })).status).toBe(409)
+  expect((await send({ requestId: '' })).status).toBe(422)
+  expect((await send({ language: 'fr' })).status).toBe(422)
+  const rows = db.prepare('SELECT id FROM messages WHERE email = ?').all(payload.email)
+  expect(rows).toHaveLength(1)
+  const jobs = db.prepare('SELECT kind, payload FROM mail_jobs WHERE message_id = ?').all(rows[0].id)
+  expect(jobs).toHaveLength(2)
+  const confirmation = JSON.parse(jobs.find(job => job.kind === 'confirmation').payload)
+  expect(confirmation.subject).toContain('We received your message')
+  expect(confirmation.text).toContain('two business days')
+  expect(confirmation.text).not.toContain(payload.message)
+  expect((await send({ requestId: 'b'.repeat(32), language: 'ro' })).status).toBe(201)
+  const second = db.prepare("SELECT payload FROM mail_jobs WHERE kind = 'confirmation' ORDER BY id DESC LIMIT 1").get()
+  expect(JSON.parse(second.payload).text).toContain('două zile lucrătoare')
+})
+
+it('paginează, filtrează și exportă inclusiv mesajele mai vechi de 5.000 de înregistrări', async () => {
+  const email = 'admin-list@example.invalid'
+  const headers = { Cookie: await register(email) }
+  const writer = new DatabaseSync(join(directory, 'messages.db'))
+  try {
+    writer.prepare("UPDATE users SET role = 'admin' WHERE email = ?").run(email)
+    writer.exec(`WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seq WHERE i<5001)
+      INSERT INTO messages (created_at,name,email,organisation,budget,status,message,read_at)
+      SELECT '2026-01-01T10:00:00.000Z','Persoana '||i,'lot-'||i||'@example.invalid','Iași 100%',
+        CASE WHEN i<=51 THEN '1000-3000' ELSE '' END, 'ofertat','Text de test',
+        CASE WHEN i=1 THEN '2026-01-02T10:00:00.000Z' END FROM seq`)
+    const view = async query => (await api('/admin?' + query, { headers })).text()
+    const last = await view('q=iasi+100%25&page=9999')
+    expect(last).toContain('5001 după filtrare · 5000 necitite')
+    expect(last).toContain('Pagina 201 din 201')
+    expect(last).toContain('lot-1@example.invalid')
+    expect(last).not.toContain('lot-2@example.invalid')
+    const query = 'q=IASI&status=ofertat&read=unread&budget=1000-3000&page=2'
+    const page = await view(query)
+    expect(page).toContain('50 după filtrare · 50 necitite')
+    expect(page).toContain('26–50 din 50')
+    expect(page).toContain('lot-2@example.invalid')
+    expect(page).not.toContain('lot-1@example.invalid')
+    const id = db.prepare("SELECT id FROM messages WHERE email='lot-2@example.invalid'").get().id
+    const action = '/admin/messages/' + id + '/read?' + query
+    expect(page).toContain(action.replaceAll('&', '&amp;'))
+    const updated = await api(action, { method:'POST', headers })
+    expect(updated.headers.get('location')).toBe('/admin?' + query)
+    expect(await view(query)).toContain('49 după filtrare · 49 necitite')
+    expect(await view('q=zzz%22%3E')).toContain('Niciun mesaj nu corespunde filtrelor.')
+    expect((await api('/admin/export.csv')).status).toBe(302)
+    const result = await api('/admin/export.csv', { headers })
+    expect(result.status).toBe(200)
+    expect(result.headers.get('content-type')).toContain('text/csv')
+    const csv = await result.text()
+    expect(csv.match(/"id","data"/g)).toHaveLength(1)
+    const emails = csv.match(/lot-\d+@example\.invalid/g)
+    expect(emails).toHaveLength(5001)
+    expect(new Set(emails).size).toBe(5001)
+  } finally { writer.close() }
+})

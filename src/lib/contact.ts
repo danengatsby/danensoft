@@ -10,6 +10,8 @@ export type ContactValues = {
   message: string
 }
 
+export type ContactDraft = { values: ContactValues; requestId?: string }
+
 export type ContactErrors = Partial<Record<keyof ContactValues, string>>
 
 export const MESSAGE_MAX_LENGTH = 5000

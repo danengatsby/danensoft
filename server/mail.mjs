@@ -89,16 +89,28 @@ function notificationMail(values, { fromAccount } = {}) {
 }
 
 /** Confirmare tranzacțională; nu retransmite conținut introdus în formular. */
-function confirmationMail(values) {
+function confirmationMail(values, { language = 'ro' } = {}) {
+  const english = language === 'en'
   return {
     to: { address: values.email.trim() },
     replyTo: contactRecipient,
-    subject: 'Am primit mesajul tău · Dan Enache',
+    subject: english ? 'We received your message · Dan Enache' : 'Am primit mesajul tău · Dan Enache',
     headers: {
       'Auto-Submitted': 'auto-generated',
       'X-Auto-Response-Suppress': 'All',
     },
-    text: [
+    text: (english ? [
+      'Hello,',
+      '',
+      'Thank you for contacting me through danenachesoft.space. I have received your message.',
+      '',
+      'I will reply within two business days.',
+      'You can reply directly to this email if you have any details to add.',
+      '',
+      'Dan Enache',
+      contactRecipient,
+      'https://danenachesoft.space/en/',
+    ] : [
       'Bună ziua,',
       '',
       'Am primit mesajul trimis prin formularul de contact de pe danenachesoft.space. Vă mulțumesc că m-ați contactat!',
@@ -109,7 +121,7 @@ function confirmationMail(values) {
       'Dan Enache',
       contactRecipient,
       'https://danenachesoft.space',
-    ].join('\n'),
+    ]).join('\n'),
   }
 }
 
@@ -117,18 +129,18 @@ function confirmationMail(values) {
 export function contactEmailJobs(values, context) {
   return [
     { kind: 'admin', mail: notificationMail(values, context) },
-    { kind: 'confirmation', mail: confirmationMail(values) },
+    { kind: 'confirmation', mail: confirmationMail(values, context) },
   ]
 }
 
 export const notifyNewMessage = (values, context) => sendMail(notificationMail(values, context))
-export const confirmMessageReceived = (values) => sendMail(confirmationMail(values))
+export const confirmMessageReceived = (values, context) => sendMail(confirmationMail(values, context))
 
 /** Fiecare expediere este independentă; un eșec nu o împiedică pe cealaltă. */
 export async function sendContactEmails(values, context) {
   const jobs = [
     ['notificare administrator', notifyNewMessage(values, context)],
-    ['confirmare expeditor', confirmMessageReceived(values)],
+    ['confirmare expeditor', confirmMessageReceived(values, context)],
   ]
   return Promise.all(jobs.map(async ([label, job]) => {
     const result = await job

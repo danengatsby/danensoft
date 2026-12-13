@@ -103,9 +103,22 @@ cp .env.example .env.local
 # completați VITE_CONTACT_ENDPOINT cu un endpoint care acceptă POST JSON
 ```
 
-Endpoint-ul primește `{ name, email, organisation, topic, budget, message }` și confirmă
+Endpoint-ul primește `{ name, email, organisation, topic, budget, message, language, requestId }` și confirmă
 salvarea printr-un status 2xx cu JSON `{ "ok": true }`. Nu puneți chei private în cod: variabilele `VITE_*`
 ajung în bundle-ul livrat browserului.
+
+HTML-ul prerandat dezactivează controalele formularului și indică o adresă de e-mail
+până la inițializarea aplicației. Formularul folosește POST. Ciorna rămâne în memoria
+filei la navigarea internă, inclusiv la consultarea notei de confidențialitate.
+O trimitere confirmată, reîncărcarea paginii sau închiderea filei elimină ciorna.
+
+`requestId` este o cheie aleatorie de 32 de cifre hexazecimale mici. Formularul o
+refolosește la reîncercarea aceleiași cereri. La editare se pregătește o nouă
+cerere. Indexul unic din SQLite și tranzacția comună cu notificările garantează
+o singură salvare cât timp mesajul există. Prima salvare răspunde cu 201, reluarea
+identică cu 200, iar refolosirea cheii pentru alt conținut sau cont cu 409.
+Clienții vechi fără cheie sunt acceptați fără deduplicare. Limba confirmării
+este dată de `language` (`ro` implicit sau `en`).
 
 Câmpul `budget` este opțional: șir gol sau una dintre valorile din
 [`server/budgets.mjs`](server/budgets.mjs) (aceeași listă ca `budgets` din
@@ -244,7 +257,7 @@ alimentează linkurile, metadatele, prerandarea și sitemap-ul generat la build.
 Fiecare pagină are canonical propriu și alternative reciproce `ro`, `en` și
 `x-default` (română). Sitemap-ul include toate cele 20 de adrese. Paginile 404
 sunt traduse, au `noindex,follow` și nu au canonical sau alternative hreflang.
-Paginile de cont și e-mailurile de confirmare/resetare sunt disponibile în RO și EN. Administrarea mesajelor și notificările formularului de contact folosesc româna.
+Paginile de cont și e-mailurile de confirmare/resetare sunt disponibile în RO și EN. Confirmarea de contact folosește limba formularului. Administrarea și notificarea internă rămân în română.
 
 `npm run qa` verifică ambele limbi și teme: 176 combinații de pagină și ecran.
 
@@ -395,6 +408,13 @@ că a fost trimisă anonim), permite schimbarea stării (primit / în lucru / of
 individuală (necesară pentru cererile de ștergere GDPR) și exportul CSV. Paginile
 sunt randate pe server, deci nimic din zona de administrare nu ajunge în bundle-ul
 public.
+
+Lista afișează 25 de mesaje pe pagină și numără rezultatele și necititele din
+întreaga selecție. Căutarea în nume, e-mail, organizație, subiect și mesaj
+ignoră majusculele și diacriticele. Filtrele de stare, citire și buget pot fi
+combinate. Acțiunile asupra mesajelor păstrează selecția și pagina.
+`/admin/export.csv` transmite toate mesajele, indiferent de filtre, în loturi
+de câte 200, în ordinea descrescătoare a identificatorilor.
 
 Administratorul se autentifică **prin aceeași pagină ca toți utilizatorii**,
 la `/cont/autentificare`, cu e-mail și parolă. Diferența este doar rolul salvat

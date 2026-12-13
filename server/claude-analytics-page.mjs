@@ -89,24 +89,35 @@ function render(data) {
 
 }
 
+let activeLoad
 async function load() {
+  activeLoad?.abort()
+  const controller = new AbortController()
+  activeLoad = controller
+  const options = { cache:'no-store', signal:controller.signal }
   const select = document.querySelector('#days')
   const button = document.querySelector('#refresh')
+  const days = select.value
+  const report = document.querySelector('#sales-report')
+  report.hidden = true
   button.disabled = true
   document.querySelector('#error').hidden = true
   document.querySelector('#range').textContent = 'Se încarcă datele din Stripe…'
   document.querySelector('#visitor-error').hidden = true
   try {
     const [stripeResponse, visitorResponse] = await Promise.all([
-      fetch('/admin/claude-analytics/data?days=' + encodeURIComponent(select.value), { cache:'no-store' }),
-      fetch('/admin/claude-analytics/visitors', { cache:'no-store' }),
+      fetch('/admin/claude-analytics/data?days=' + encodeURIComponent(days), options),
+      fetch('/admin/claude-analytics/visitors', options),
     ])
     const [data, visitorData] = await Promise.all([
       stripeResponse.json().catch(() => ({})),
       visitorResponse.json().catch(() => ({})),
     ])
-    if (stripeResponse.ok) render(data)
-    else {
+    if (controller.signal.aborted) return
+    if (stripeResponse.ok && Number(data?.days) === Number(days)) {
+      render(data)
+      report.hidden = false
+    } else {
       showError(data.error || 'Nu am putut încărca datele din Stripe.')
       document.querySelector('#range').textContent = 'Datele din Stripe nu sunt disponibile.'
     }
@@ -116,10 +127,14 @@ async function load() {
       document.querySelector('#visitor-error').hidden = false
     }
   } catch (error) {
+    if (controller.signal.aborted) return
     showError(error.message || 'Nu am putut încărca datele.')
     document.querySelector('#range').textContent = 'Datele nu sunt disponibile.'
   } finally {
-    button.disabled = false
+    if (activeLoad === controller) {
+      button.disabled = false
+      activeLoad = undefined
+    }
   }
 }
 
@@ -137,6 +152,7 @@ export function claudeAnalyticsPage() {
       </header>
       <section class="controls" aria-label="Perioada raportului"><label for="days">Perioadă</label><select id="days"><option value="30">30 de zile</option><option value="90" selected>90 de zile</option><option value="365">365 de zile</option></select><button class="primary" id="refresh" type="button">Reîncarcă</button><span id="range" class="muted" aria-live="polite">Se încarcă…</span></section>
       <p class="error" id="error" role="alert" hidden></p>
+      <div id="sales-report" hidden>
       <section class="facts metrics" id="analytics" aria-label="Rezumatul vânzărilor">
         <div><span>Plăți reușite</span><strong id="paid">—</strong></div>
         <div><span>Încasări brute</span><strong id="gross">—</strong></div>
@@ -162,6 +178,7 @@ export function claudeAnalyticsPage() {
         <h2>Zile cu activitate</h2>
         <div class="table-wrap"><table><thead><tr><th>Data</th><th>Checkout-uri</th><th>Plăți</th><th>Rambursări</th><th>Net</th></tr></thead><tbody id="daily-rows"></tbody></table></div>
       </section>
+      </div>
       <section class="card">
         <h2>Vizite și înscrieri · ultimele 30 de zile</h2>
         <p class="muted">Locația este aproximativă, obținută din baza GeoIP locală. Rândurile se grupează după IP; rețelele partajate pot include mai multe persoane. Înregistrările din baza activă se șterg după 30 de zile. Plățile istorice nu sunt asociate retroactiv.</p>

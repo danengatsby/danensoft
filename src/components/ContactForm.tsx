@@ -1,8 +1,10 @@
+import { useOutletContext } from 'react-router-dom'
 import { useLanguage } from '../hooks/useLanguage'
 import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ChangeEvent,
   type CSSProperties,
   type FormEvent,
@@ -14,6 +16,7 @@ import {
   MESSAGE_MAX_LENGTH,
   MESSAGE_TOO_LONG,
   validate,
+  type ContactDraft,
   type ContactErrors as Errors,
   type ContactValues as Values,
 } from '../lib/contact'
@@ -45,9 +48,15 @@ const EMPTY: Values = {
   message: '',
 }
 
+// HTML-ul static rămâne inactiv chiar dacă încărcarea bundle-ului eșuează.
+const subscribe = () => () => {}
+
 export default function ContactForm() {
-  const { t } = useLanguage()
-  const [values, setValues] = useState<Values>(EMPTY)
+  const { t, language } = useLanguage()
+  const ready = useSyncExternalStore(subscribe, () => true, () => false)
+  const localDraft = useState<ContactDraft>()
+  const [draft, setDraft] = useOutletContext<typeof localDraft | null>() ?? localDraft
+  const values = draft?.values ?? EMPTY
   const [errors, setErrors] = useState<Errors>({})
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const formRef = useRef<HTMLFormElement>(null)
@@ -70,10 +79,12 @@ export default function ContactForm() {
   const update = (field: keyof Values) => (
     event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
   ) => {
-    setValues((previous) => ({ ...previous, [field]: event.target.value }))
+    const value = event.target.value
+    setDraft({ values: { ...values, [field]: value } })
+    if (status.kind === 'sent' || status.kind === 'demo') setStatus({ kind: 'idle' })
     setErrors((previous) => ({
       ...previous,
-      [field]: field === 'message' && event.target.value.length > MESSAGE_MAX_LENGTH
+      [field]: field === 'message' && value.length > MESSAGE_MAX_LENGTH
         ? MESSAGE_TOO_LONG
         : undefined,
     }))
@@ -81,7 +92,7 @@ export default function ContactForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (requestRef.current) return
+    if (!ready || requestRef.current) return
 
     // Capcană pentru roboți: dacă este completată, ne oprim în tăcere.
     const honeypot = new FormData(event.currentTarget).get('website')
@@ -106,14 +117,18 @@ export default function ContactForm() {
       return
     }
 
+    // O reîncercare fără editări folosește aceeași cheie, inclusiv după navigare.
+    const requestId = draft?.requestId ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      byte => byte.toString(16).padStart(2, '0')).join('')
+    setDraft({ values, requestId })
     const controller = new AbortController()
     requestRef.current = controller
     setStatus({ kind: 'pending' })
     try {
-      const result = await sendContact(endpoint, values, controller.signal)
+      const result = await sendContact(endpoint, { ...values, requestId, language }, controller.signal)
       if (requestRef.current !== controller || result.kind === 'cancelled') return
       setStatus(result)
-      if (result.kind === 'sent') setValues(EMPTY)
+      if (result.kind === 'sent') setDraft(undefined)
       else setErrors(result.fields ?? {})
     } finally {
       if (requestRef.current === controller) requestRef.current = null
@@ -132,14 +147,20 @@ export default function ContactForm() {
         </p>
       )}
 
-      <form className="form" onSubmit={handleSubmit} ref={formRef} aria-busy={pending} noValidate>
+      {!ready && (
+        <p className="notice">
+          {t('Dacă formularul nu se activează, scrieți direct la')}{' '}
+          <a href={`mailto:${company.email}`}>{company.email}</a>.
+        </p>
+      )}
+      <form className="form" method="post" onSubmit={handleSubmit} ref={formRef} aria-busy={pending} noValidate>
         <div className="field-row">
           <div className="field">
             <label className="field__label" htmlFor="name">{t("Nume și prenume")}</label>
             <input
               id="name"
               name="name"
-              disabled={pending}
+              disabled={!ready || pending}
               autoComplete="name"
               value={values.name}
               onChange={update('name')}
@@ -159,7 +180,7 @@ export default function ContactForm() {
             <input
               id="email"
               name="email"
-              disabled={pending}
+              disabled={!ready || pending}
               type="email"
               autoComplete="email"
               value={values.email}
@@ -183,7 +204,7 @@ export default function ContactForm() {
             <input
               id="organisation"
               name="organisation"
-              disabled={pending}
+              disabled={!ready || pending}
               autoComplete="organization"
               value={values.organisation}
               onChange={update('organisation')}
@@ -198,7 +219,7 @@ export default function ContactForm() {
             <select
               id="topic"
               name="topic"
-              disabled={pending}
+              disabled={!ready || pending}
               value={values.topic}
               onChange={update('topic')}
               aria-invalid={Boolean(errors.topic)}
@@ -221,7 +242,7 @@ export default function ContactForm() {
           <select
             id="budget"
             name="budget"
-            disabled={pending}
+            disabled={!ready || pending}
             value={values.budget}
             onChange={update('budget')}
             aria-invalid={Boolean(errors.budget)}
@@ -244,7 +265,7 @@ export default function ContactForm() {
           <textarea
             id="message"
             name="message"
-            disabled={pending}
+            disabled={!ready || pending}
             value={values.message}
             onChange={update('message')}
             aria-invalid={Boolean(errors.message)}
@@ -266,11 +287,11 @@ export default function ContactForm() {
 
         <div className="honeypot" aria-hidden="true">
           <label htmlFor="website">{t("Nu completați acest câmp")}</label>
-          <input id="website" name="website" tabIndex={-1} autoComplete="off" />
+          <input id="website" name="website" disabled={!ready} tabIndex={-1} autoComplete="off" />
         </div>
 
         <div className="form__submit">
-          <button type="submit" className="btn btn--primary" disabled={pending}>
+          <button type="submit" className="btn btn--primary" disabled={!ready || pending}>
             {t(pending ? 'Se trimite…' : 'Trimite mesajul')}
           </button>
           <span className="mono-sm" style={{ alignSelf: 'center' }}>{t("Răspundem în maximum două zile lucrătoare.")}</span>

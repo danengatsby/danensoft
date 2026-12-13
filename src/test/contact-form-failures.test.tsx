@@ -100,3 +100,26 @@ it('schimbă limba în timpul așteptării fără a retrimite sau a prelungi ter
   expect(screen.getByLabelText('Full name')).toHaveValue('Ana Test')
   expect(fetchMock).toHaveBeenCalledTimes(1)
 })
+
+it('reutilizează identificatorul până la o modificare și îl înlocuiește după succes', async () => {
+  const fetchMock = vi.fn().mockRejectedValue(new Error('offline'))
+  vi.stubGlobal('fetch', fetchMock)
+  const { form } = renderForm('/en/contact/')
+  const send = async () => {
+    await act(async () => { fireEvent.submit(form) })
+    return JSON.parse(fetchMock.mock.calls.at(-1)![1].body)
+  }
+  const first = await send()
+  expect(first).toMatchObject({ language: 'en', requestId: expect.stringMatching(/^[a-f0-9]{32}$/) })
+  expect((await send()).requestId).toBe(first.requestId)
+  fireEvent.change(form.querySelector('#name')!, { target: { value: 'Alt nume' } })
+  fetchMock.mockResolvedValueOnce(Response.json({ ok: true }))
+  const edited = await send()
+  expect(edited.requestId).not.toBe(first.requestId)
+  expect(screen.getByRole('status')).toHaveTextContent('Message sent')
+  for (const name of ['name', 'email', 'message']) {
+    fireEvent.change(form.querySelector('#' + name)!, { target: { value: edited[name] } })
+  }
+  expect(screen.getByRole('status')).not.toHaveTextContent('Message sent')
+  expect((await send()).requestId).not.toBe(edited.requestId)
+})

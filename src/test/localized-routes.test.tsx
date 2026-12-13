@@ -58,3 +58,29 @@ it('pagina 404 engleză nu are canonical sau hreflang și revenirea reactivează
   expect(document.querySelector('meta[name="robots"]')).toHaveAttribute('content', 'index,follow')
   expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute('href', 'https://danenachesoft.space/en/')
 })
+
+it.each(['/contact/', '/en/contact/'])('prerandarea protejează formularul fără JavaScript la %s', path => {
+  const page = new DOMParser().parseFromString(prerender(path), 'text/html')
+  const form = page.querySelector('form')!
+  expect(form.method).toBe('post')
+  expect(form.querySelector<HTMLButtonElement>('button[type=submit]')?.disabled).toBe(true)
+  expect(form.querySelectorAll('input,textarea,select').length).toBeGreaterThan(5)
+  expect(form.querySelectorAll('input:enabled, textarea:enabled, select:enabled, button:enabled')).toHaveLength(0)
+  expect(page.querySelector('.notice a[href^="mailto:"]')).not.toBeNull()
+})
+
+it('păstrează ciorna în memorie la consultarea notei de confidențialitate', async () => {
+  const user = userEvent.setup()
+  render(<MemoryRouter initialEntries={['/contact/']}><History /><AppRoutes /></MemoryRouter>)
+  const message = 'Detalii păstrate până la trimiterea cererii.'
+  await user.type(screen.getByLabelText('Despre ce este vorba'), message)
+  await user.type(screen.getByLabelText('Nume și prenume'), 'Ana Test')
+  await user.selectOptions(screen.getByLabelText(/Buget orientativ/), '1000-3000')
+  await user.click(screen.getByRole('link', { name: 'nota de confidențialitate' }))
+  expect(screen.queryByRole('textbox')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Test back' }))
+  expect(screen.getByLabelText('Despre ce este vorba')).toHaveValue(message)
+  expect(screen.getByLabelText('Nume și prenume')).toHaveValue('Ana Test')
+  expect(screen.getByLabelText(/Buget orientativ/)).toHaveValue('1000-3000')
+  expect(JSON.stringify([localStorage, sessionStorage])).not.toContain(message)
+})

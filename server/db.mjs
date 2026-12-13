@@ -48,11 +48,15 @@ for (const [column, definition] of [
   ['user_id', 'INTEGER REFERENCES users (id) ON DELETE SET NULL'],
   // Aditivă: o versiune precedentă ignoră coloana, iar inserările ei primesc valoarea implicită.
   ['budget', "TEXT NOT NULL DEFAULT ''"],
+  ['request_id', 'TEXT'],
 ]) {
   if (!columns('messages').includes(column)) {
     db.exec(`ALTER TABLE messages ADD COLUMN ${column} ${definition}`)
   }
 }
+
+// Cererile vechi și clienții fără identificator continuă să folosească NULL.
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_request ON messages (request_id)')
 
 if (!columns('users').includes('role')) {
   db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
@@ -158,9 +162,10 @@ export const accountMailQueue = createMailQueue(db, { account: true })
 
 const q = {
   insertMessage: db.prepare(`
-    INSERT INTO messages (created_at, name, email, organisation, topic, budget, message, user_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO messages (created_at, name, email, organisation, topic, budget, message, user_id, request_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `),
+  byRequest: db.prepare('SELECT * FROM messages WHERE request_id = ?'),
   listMessages: db.prepare(`
     SELECT m.*, u.email AS owner_email
     FROM messages m LEFT JOIN users u ON u.id = m.user_id
@@ -204,10 +209,20 @@ export const messages = {
       m.budget ?? '',
       m.message,
       userId,
+      m.requestId ?? null,
     ),
   addWithNotifications(m, userId, jobs) {
     db.exec('BEGIN IMMEDIATE')
     try {
+      // BEGIN IMMEDIATE serializează verificarea și inserarea între procese.
+      const existing = m.requestId && q.byRequest.get(m.requestId)
+      if (existing) {
+        const same = existing.user_id === userId &&
+          ['name', 'email', 'organisation', 'topic', 'budget', 'message']
+            .every(field => existing[field] === (m[field] ?? ''))
+        db.exec('COMMIT')
+        return { duplicate: same, conflict: !same }
+      }
       const result = messages.add(m, userId)
       mailQueue.enqueue(result.lastInsertRowid, jobs)
       db.exec('COMMIT')

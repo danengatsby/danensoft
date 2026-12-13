@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /cont
+Allow: /contact
 
 Sitemap: https://danenachesoft.space/sitemap.xml

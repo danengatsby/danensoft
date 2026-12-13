@@ -1,3 +1,4 @@
+import type { Language } from './routes'
 import { MESSAGE_TOO_LONG, type ContactErrors, type ContactValues } from './contact'
 
 export const CONTACT_TIMEOUT_MS = 15_000
@@ -64,7 +65,7 @@ async function readResponse(response: Response): Promise<ContactResult> {
 }
 
 /** Limita include citirea răspunsului, iar anularea oprește cererea la demontare. */
-export async function sendContact(endpoint: string, values: ContactValues, signal: AbortSignal): Promise<ContactResult> {
+export async function sendContact(endpoint: string, values: ContactValues & { requestId?: string; language?: Language }, signal: AbortSignal): Promise<ContactResult> {
   if (signal.aborted) return { kind: 'cancelled' }
   const controller = new AbortController()
   const cancel = () => controller.abort()
